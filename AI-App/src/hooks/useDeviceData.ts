@@ -1,0 +1,177 @@
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { isFitCacheGallery, type DeviceApi } from "../device/api";
+import { DeviceInfo, GalleryImage } from "../device/types";
+import { useDevices } from "../providers/DeviceProvider";
+import { albumNameKey, loadAlbumNames } from "../store/devices";
+
+export function useDeviceInfo() {
+  const { api, current, upsert, connection, notifyDeviceOnline, notifyDeviceOffline } =
+    useDevices();
+  return useQuery({
+    queryKey: ["deviceInfo", current?.sn],
+    queryFn: async () => {
+      try {
+        const info = await api!.deviceInfo();
+        await upsert({
+          sn: info.sn,
+          name: info.name,
+          ip: info.sta_ip || current!.ip,
+          version: info.version,
+          battery: info.battery,
+          btMac: info.bt_mac,
+          lastSsid: info.sta_ssid || undefined,
+          lastSeen: Date.now(),
+        });
+        notifyDeviceOnline();
+        return info;
+      } catch (e) {
+        notifyDeviceOffline();
+        throw e;
+      }
+    },
+    enabled: !!api,
+    retry: 0,
+    refetchInterval:
+      connection === "offline" || connection === "needs-pairing" ? false : 30_000,
+  });
+}
+
+/**
+ * `/show` answers long before the panel actually switches (the firmware needs
+ * 10–50s), and the home cover only learns about it from `/deviceInfo`. Poll in the
+ * background and write each result into the cache so the cover updates the moment
+ * the frame does, without blocking the screen that started it.
+ */
+export async function watchShownImage(
+  api: DeviceApi,
+  queryClient: QueryClient,
+  sn: string,
+  targetName: string,
+  timeoutMs = 75000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  const started = Date.now();
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const info = await api.deviceInfo().catch(() => null);
+    if (!info) continue;
+    queryClient.setQueryData(["deviceInfo", sn], info);
+    const shown = (info.image ?? "").split("/").pop();
+    if (shown === targetName) {
+      console.log(`[push] 相框已换到 ${targetName}，用时 ${Math.round((Date.now() - started) / 1000)}s`);
+      return;
+    }
+  }
+  console.warn(`[push] ${timeoutMs / 1000}s 内相框没有换到 ${targetName}`);
+}
+
+export interface AlbumSummary {
+  dir: string;
+  count: number;
+  cover?: GalleryImage;
+  imageNames: string[];
+}
+
+function bareName(path: string): string {
+  return path.split("/").pop() || path;
+}
+
+/** The frame answers one request at a time; a hung album list must not stall the rest. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
+  ]);
+}
+
+const ALBUM_TIMEOUT = 10000;
+
+export function useAlbums() {
+  const { api, current } = useDevices();
+  return useQuery({
+    queryKey: ["albums", current?.sn],
+    queryFn: async (): Promise<AlbumSummary[]> => {
+      const dirs = await api!.galleryList();
+      return Promise.all(
+        dirs.map(async (dir): Promise<AlbumSummary> => {
+          try {
+            const images = await withTimeout(api!.gallery(dir), ALBUM_TIMEOUT);
+            return {
+              dir,
+              count: images.length,
+              cover: images[0],
+              imageNames: images.map((i) => bareName(i.name)),
+            };
+          } catch {
+            return { dir, count: 0, cover: undefined, imageNames: [] };
+          }
+        }),
+      );
+    },
+    enabled: !!api,
+    retry: 0,
+  });
+}
+
+export function useAlbumImages(dir: string) {
+  const { api, current } = useDevices();
+  return useQuery({
+    queryKey: ["gallery", current?.sn, dir],
+    queryFn: () => api!.gallery(dir),
+    enabled: !!api && !!dir,
+  });
+}
+
+export function useAlbumNames() {
+  const { current } = useDevices();
+  return useQuery({
+    queryKey: ["albumNames", current?.sn],
+    queryFn: loadAlbumNames,
+    enabled: !!current,
+  });
+}
+
+export function resolveAlbumName(
+  map: Record<string, string> | undefined,
+  sn: string,
+  dir: string,
+): string {
+  return map?.[albumNameKey(sn, dir)] ?? dir;
+}
+
+/**
+ * `/deviceInfo.gallery` is the gallery last used for upload/slideshow, not the
+ * album that owns the displayed image. Reconstruct provenance from the image
+ * path, the app's slideshow playlist name, or a unique file name match.
+ */
+export function resolveShownAlbum(
+  info: DeviceInfo | undefined,
+  albums: AlbumSummary[] | undefined,
+  fallbackDir?: string,
+): string | undefined {
+  const path = info?.image ?? "";
+  const match = /(?:^|\/)gallerys\/([^/]+)\//.exec(path);
+  let dir = match?.[1];
+  if (dir) {
+    try {
+      dir = decodeURIComponent(dir);
+    } catch {
+      // keep the raw directory name
+    }
+  }
+  if (dir && !isFitCacheGallery(dir)) return dir;
+
+  if (info?.play_type === 2) {
+    const playlistDir = /^app_(.+)$/.exec(info.playlist ?? "")?.[1];
+    if (playlistDir) return playlistDir;
+  }
+
+  const base = bareName(path);
+  const hits = (albums ?? []).filter((a) => a.imageNames.includes(base));
+  if (hits.length === 1) return hits[0].dir;
+  if (hits.length > 1) return hits.find((a) => a.dir === fallbackDir)?.dir;
+
+  // A cache copy with no known origin: let the caller fall back to the album list.
+  if (dir && isFitCacheGallery(dir)) return undefined;
+  return fallbackDir;
+}
