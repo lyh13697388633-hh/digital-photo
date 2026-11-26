@@ -39,7 +39,11 @@ function Row({
       <Ionicons name={icon} size={22} color={palette.text} style={styles.rowIcon} />
       <Text style={styles.rowTitle}>{title}</Text>
       <View style={styles.rowRight}>
-        {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+        {value ? (
+          <Text style={styles.rowValue} numberOfLines={1}>
+            {value}
+          </Text>
+        ) : null}
         <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
       </View>
     </TouchableOpacity>
@@ -267,8 +271,8 @@ const styles = StyleSheet.create({
   rowDivider: { borderBottomWidth: 1, borderBottomColor: CARD_BORDER },
   rowIcon: { marginRight: 12 },
   rowTitle: { flex: 1, color: palette.text, fontSize: 16 },
-  rowRight: { flexDirection: "row", alignItems: "center", gap: 4 },
-  rowValue: { color: VALUE_COLOR, fontSize: 14 },
+  rowRight: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, marginLeft: 8 },
+  rowValue: { color: VALUE_COLOR, fontSize: 14, flexShrink: 1 },
   resetBtn: { borderRadius: 28, borderColor: palette.danger, marginTop: 24 },
   resetContent: { height: 52 },
   version: { textAlign: "center", color: palette.textSecondary, fontSize: 12, marginTop: 32 },

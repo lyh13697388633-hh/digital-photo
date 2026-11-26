@@ -933,7 +933,7 @@ const styles = StyleSheet.create({
   connectText: { color: palette.primary, fontSize: 14, fontWeight: "600" },
   empty: { textAlign: "center", color: palette.textSecondary, marginTop: 40 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
-  statusText: { color: palette.textSecondary },
+  statusText: { color: palette.textSecondary, textAlign: "center", paddingHorizontal: 24 },
   errorActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  errorHint: { color: palette.textSecondary, fontSize: 12 },
+  errorHint: { color: palette.textSecondary, fontSize: 12, textAlign: "center", paddingHorizontal: 24 },
 });

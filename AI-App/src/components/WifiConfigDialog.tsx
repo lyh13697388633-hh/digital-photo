@@ -406,12 +406,14 @@ const styles = StyleSheet.create({
   error: { color: palette.danger, fontSize: 13, marginTop: 10, lineHeight: 19 },
   confirm: {
     marginTop: 24,
-    height: 54,
+    minHeight: 54,
     borderRadius: 16,
     backgroundColor: palette.primary,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   confirmDisabled: { opacity: 0.45 },
-  confirmText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },
+  confirmText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700", textAlign: "center" },
 });

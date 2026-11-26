@@ -28,13 +28,16 @@ import {
 } from "./protocol";
 import { t } from "../i18n";
 
-/** The frame emits a greet every ~5s; after a long sleep the first one can be late. */
+/** Per-attempt window to hear a greet; the wake loop re-arms it across a reboot. */
 const GREET_TIMEOUT = 15000;
+/** First connect to a sleeping frame measured 6–18s on real hardware. */
 const CONNECT_TIMEOUT = 20000;
+/** Post-wake reconnects cycle faster while the frame reboots and re-advertises. */
+const RECONNECT_TIMEOUT = 12000;
 const DISCOVER_TIMEOUT = 6000;
-const WAKE_ATTEMPTS = 3;
-/** Stop retrying BLE before the user has been staring at a spinner for a minute. */
-const WAKE_BUDGET = 55000;
+/** A BLE wake reboots the frame; ride through one full boot + Wi-Fi re-join. */
+const WAKE_BUDGET = 90000;
+const RETRY_GAP = 800;
 
 export interface ScannedFrame {
   id: string;
@@ -51,6 +54,14 @@ export interface WakeOutcome {
   greet: GreetPayload | null;
   failure: WakeFailure | null;
 }
+
+/** Lets the caller stop a wake loop once the frame is reachable over HTTP. */
+export interface CancelToken {
+  cancelled: boolean;
+}
+
+/** User-visible stage of a wake, reported to the provider for the status line. */
+export type WakePhase = "connecting" | "rebooting" | "waiting-network";
 
 const WIFI_FAILURE_RESULTS = new Set(["wifi_timeout", "wifi_auth_failed"]);
 
@@ -290,6 +301,44 @@ class FrameBleClient {
     this.manager.stopDeviceScan().catch(() => undefined);
   }
 
+  /**
+   * Targeted scan for the wake loop: confirm the frame is advertising again after
+   * a reboot (and prime the Android BLE controller) before reconnecting. Resolves
+   * true on the first sighting of the target MAC, false on timeout/error.
+   */
+  private scanForFrame(id: string, timeoutMs: number): Promise<boolean> {
+    const target = normalizeId(id);
+    this.stopScan();
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (found: boolean) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this.manager.stopDeviceScan().catch(() => undefined);
+        resolve(found);
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      this.manager
+        .startDeviceScan(
+          null,
+          {
+            allowDuplicates: true,
+            scanMode: ScanMode.LowLatency,
+            callbackType: ScanCallbackType.AllMatches,
+          },
+          (error, device) => {
+            if (error) {
+              finish(false);
+              return;
+            }
+            if (device && normalizeId(device.id) === target) finish(true);
+          },
+        )
+        .catch(() => finish(false));
+    });
+  }
+
   async connect(id: string): Promise<FrameConnection> {
     this.stopScan();
     return this.open(id);
@@ -339,9 +388,11 @@ class FrameBleClient {
   wakeAndReadInfo(
     mac: string,
     onAttempt?: (attempt: number) => void,
+    token?: CancelToken,
+    onPhase?: (phase: WakePhase) => void,
   ): Promise<WakeOutcome> {
     if (!this.wakeTask) {
-      this.wakeTask = this.doWakeAndRead(mac, onAttempt).finally(() => {
+      this.wakeTask = this.doWakeAndRead(mac, onAttempt, token, onPhase).finally(() => {
         this.wakeTask = null;
       });
     }
@@ -351,42 +402,86 @@ class FrameBleClient {
   private async doWakeAndRead(
     mac: string,
     onAttempt?: (attempt: number) => void,
+    token?: CancelToken,
+    onPhase?: (phase: WakePhase) => void,
   ): Promise<WakeOutcome> {
     const id = normalizeId(mac);
     const deadline = Date.now() + WAKE_BUDGET;
     let lastError: unknown;
-    for (let attempt = 1; attempt <= WAKE_ATTEMPTS; attempt++) {
-      const remaining = deadline - Date.now();
-      if (remaining < 5000) break;
-      onAttempt?.(attempt);
-      console.log(
-        `[ble] 唤醒尝试 ${attempt}/${WAKE_ATTEMPTS} → ${id}（剩余 ${Math.round(remaining / 1000)}s）`,
-      );
-      try {
-        const conn = await this.open(id, attempt > 1, Math.min(CONNECT_TIMEOUT, remaining));
-        try {
-          const signalBudget = Math.max(1000, Math.min(GREET_TIMEOUT, deadline - Date.now()));
-          return await readWakeSignal(
-            conn,
-            async () => {
-              await conn.wake();
-              await conn.send({ cmd: "getInfo" });
-            },
-            signalBudget,
+    let lastFailure: WakeFailure | null = null;
+    // The wake write reboots the frame, so it is sent exactly once; every later
+    // attempt only reconnects and listens for the greet the frame emits on boot.
+    let wakeSent = false;
+    let attempt = 0;
+    let connectFailures = 0;
+
+    while (Date.now() < deadline - 3000) {
+      if (token?.cancelled) throw new Error("唤醒已取消");
+      onPhase?.(wakeSent ? "rebooting" : "connecting");
+      // A rebooting frame stops advertising for tens of seconds. Scan briefly
+      // to confirm it is back (and prime the Android controller) instead of
+      // burning connect timeouts blindly. The first attempt also gets a short
+      // LowLatency prime: a cold direct connect to a deep-sleeping frame can
+      // waste 2×20s before the controller ever sees its advertisement.
+      const preScan = attempt === 0 && !wakeSent;
+      if (preScan || connectFailures >= 2) {
+        const scanWindow = Math.min(preScan ? 3000 : 6000, deadline - Date.now() - 3000);
+        if (scanWindow > 1000) {
+          const seen = await this.scanForFrame(id, scanWindow);
+          console.log(
+            `[ble] ${preScan ? "首连前短扫描" : `直连失败 ${connectFailures} 次，扫描确认广播`}：${
+              seen ? "命中相框" : "未见相框广播（可能仍在重启）"
+            }`,
           );
-        } finally {
-          conn.disconnect();
-        }
-      } catch (e) {
-        lastError = e;
-        console.warn(`[ble] 唤醒尝试 ${attempt} 失败: ${(e as Error).message}`);
-        const wait = Math.min(800, deadline - Date.now() - 5000);
-        if (attempt < WAKE_ATTEMPTS && wait > 0) {
-          await new Promise((r) => setTimeout(r, wait));
         }
       }
+      attempt++;
+      onAttempt?.(attempt);
+      const remaining = deadline - Date.now();
+      const connectTimeout = Math.min(wakeSent ? RECONNECT_TIMEOUT : CONNECT_TIMEOUT, remaining);
+      console.log(
+        `[ble] 唤醒尝试 ${attempt} → ${id}（剩余 ${Math.round(remaining / 1000)}s · ${
+          wakeSent ? "已唤醒，等相框重启回连" : "首次唤醒"
+        }）`,
+      );
+      let conn: FrameConnection | null = null;
+      let opened = false;
+      try {
+        conn = await this.open(id, attempt > 1, connectTimeout);
+        opened = true;
+        connectFailures = 0;
+        const channel = conn;
+        const window = Math.max(3000, Math.min(GREET_TIMEOUT, deadline - Date.now()));
+        const outcome = await readWakeSignal(
+          channel,
+          wakeSent
+            ? null
+            : async () => {
+                if (token?.cancelled) throw new Error("唤醒已取消");
+                await channel.wake();
+                wakeSent = true;
+                await channel.send({ cmd: "getInfo" });
+              },
+          window,
+          token,
+        );
+        if (outcome.greet) return outcome;
+        if (outcome.failure) lastFailure = outcome.failure;
+        // No greet yet: the frame is mid-reboot. Reconnect and keep listening.
+      } catch (e) {
+        lastError = e;
+        if (!opened) connectFailures++;
+        console.warn(`[ble] 唤醒尝试 ${attempt} 失败: ${(e as Error).message}`);
+      } finally {
+        conn?.disconnect();
+      }
+      if (token?.cancelled) throw new Error("唤醒已取消");
+      const gap = Math.min(RETRY_GAP, deadline - Date.now() - 3000);
+      if (gap > 0) await new Promise((r) => setTimeout(r, gap));
     }
-    console.warn("[ble] 唤醒失败：蓝牙连不上相框");
+
+    if (lastFailure) return { greet: null, failure: lastFailure };
+    console.warn("[ble] 唤醒失败：预算内未收到 greet");
     throw lastError ?? new Error(t("蓝牙操作超时（{n} 秒）", { n: WAKE_BUDGET / 1000 }));
   }
 
@@ -396,56 +491,75 @@ class FrameBleClient {
   }
 }
 
-/** Subscribes before triggering, so the first greet or failure reply is not missed. */
+/**
+ * Subscribes before triggering so the first greet is not missed. A BLE wake
+ * reboots the frame: `System booted` re-arms the wait and a dropped link ends the
+ * attempt early so the loop reconnects. A `wifi_timeout` here is the frame's own
+ * boot auto-join result (we never send connWiFi on this path), so it is recorded
+ * but does not abort the wait — the frame may still join and greet.
+ */
 function readWakeSignal(
   conn: FrameConnection,
-  trigger: () => Promise<void>,
-  timeoutMs = GREET_TIMEOUT,
+  trigger: (() => Promise<void>) | null,
+  timeoutMs: number,
+  token?: CancelToken,
 ): Promise<WakeOutcome> {
   return new Promise((resolve, reject) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let failureTimer: ReturnType<typeof setTimeout> | undefined;
     let failure: WakeFailure | null = null;
+    let discSub: { remove: () => void } | null = null;
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      discSub?.remove();
+    };
     const finish = (outcome: WakeOutcome) => {
       if (settled) return;
       settled = true;
-      if (timer) clearTimeout(timer);
-      if (failureTimer) clearTimeout(failureTimer);
+      cleanup();
       resolve(outcome);
     };
     const fail = (error: unknown) => {
       if (settled) return;
       settled = true;
-      if (timer) clearTimeout(timer);
-      if (failureTimer) clearTimeout(failureTimer);
+      cleanup();
       reject(error);
     };
-    timer = setTimeout(() => {
-      console.warn(`[ble] ${timeoutMs / 1000} 秒内没有收到 greet 或 Wi-Fi 失败结果`);
-      finish(failure ? { greet: null, failure } : { greet: null, failure: null });
-    }, timeoutMs);
+    const arm = (ms: number) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        console.warn(`[ble] ${ms / 1000}s 内未收到 greet，重连再等`);
+        finish({ greet: null, failure });
+      }, ms);
+    };
+    arm(timeoutMs);
+    discSub = conn.device.onDisconnected(() => {
+      // The frame rebooted and dropped the link; reconnect instead of idling.
+      finish({ greet: null, failure });
+    });
     conn.monitor((n) => {
+      if (token?.cancelled) {
+        finish({ greet: null, failure });
+        return;
+      }
       if (isGreet(n)) {
         console.log(`[ble] ← greet ${JSON.stringify(n.data)}`);
         finish({ greet: n, failure: null });
         return;
       }
       if (isCmdReply(n) && WIFI_FAILURE_RESULTS.has(n.result)) {
-        console.warn(`[ble] ← ${n.msg} result=${n.result}`);
+        console.warn(`[ble] ← ${n.msg} result=${n.result}（相框自连结果，继续等 greet）`);
         failure = { msg: n.msg, result: n.result };
-        // A queued result can arrive just before the frame's own greet; give the
-        // greet a moment to override it.
-        if (!failureTimer) {
-          failureTimer = setTimeout(() => {
-            if (failure) finish({ greet: null, failure });
-          }, 2500);
-        }
+        return;
+      }
+      if ((n as { msg?: string }).msg === "System booted") {
+        console.log("[ble] ← System booted，相框重启中，重新计时等 greet");
+        arm(timeoutMs);
         return;
       }
       console.log(`[ble] ← ${JSON.stringify(n)}`);
     });
-    trigger().catch(fail);
+    if (trigger) trigger().catch(fail);
   });
 }
 

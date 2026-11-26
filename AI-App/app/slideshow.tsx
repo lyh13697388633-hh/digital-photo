@@ -12,7 +12,8 @@ import { useAlbumImages, watchShownImage } from "../src/hooks/useDeviceData";
 import { useDevices } from "../src/providers/DeviceProvider";
 import { useT } from "../src/i18n";
 import { palette } from "../src/theme";
-import { cachedFitted, fitToCache, fittedName } from "../src/utils/fitPush";
+import { cachedFitted, fitToCache, fittedName, rotationBase } from "../src/utils/fitPush";
+import { getRotation } from "../src/store/imageRotation";
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
@@ -75,7 +76,7 @@ export default function Slideshow() {
     const names = new Set(allNames);
     const fromPlaylist = new Set(
       (existing.data?.list ?? [])
-        .map((i) => fittedName(i.name))
+        .map((i) => rotationBase(fittedName(i.name)))
         .filter((n) => names.has(n)),
     );
     setSelection(fromPlaylist.size > 0 ? fromPlaylist : names);
@@ -120,7 +121,9 @@ export default function Slideshow() {
       let failed = 0;
       for (let i = 0; i < chosen.length; i++) {
         try {
-          names.push(await fitToCache(api, chosen[i].name, have));
+          names.push(
+            await fitToCache(api, chosen[i].name, have, getRotation(current?.sn ?? "", chosen[i].name)),
+          );
         } catch {
           failed += 1;
           names.push(chosen[i].name);
@@ -181,9 +184,9 @@ export default function Slideshow() {
         </View>
 
         <View style={styles.card}>
-          <View style={styles.row}>
+          <View style={styles.intervalBlock}>
             <Text style={styles.rowLabel}>{t("播放间隔")}</Text>
-            <View style={styles.rowValue}>
+            <View style={styles.chipRow}>
               {SLIDESHOW_INTERVALS.map((sec) => (
                 <Chip
                   key={sec}
@@ -352,9 +355,11 @@ const styles = StyleSheet.create({
     minHeight: 64,
     gap: 12,
   },
-  rowLabel: { color: palette.text, fontSize: 16, fontWeight: "600" },
+  rowLabel: { color: palette.text, fontSize: 16, fontWeight: "600", flexShrink: 1 },
   rowValue: { flexDirection: "row", alignItems: "center", gap: 8 },
   rowValueText: { color: palette.textSecondary, fontSize: 15 },
+  intervalBlock: { paddingVertical: 14, gap: 10 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   divider: { height: 1, backgroundColor: "#EDE2D3" },
   chip: {
     paddingHorizontal: 12,

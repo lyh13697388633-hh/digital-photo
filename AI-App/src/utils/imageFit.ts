@@ -18,6 +18,19 @@ async function loadManipulator() {
   }
 }
 
+export async function rotateImage(uri: string, deg: number): Promise<string> {
+  if (!deg) return uri;
+  const mod = await loadManipulator();
+  if (!mod) throw new Error("ImageManipulator unavailable");
+  const image = await mod.ImageManipulator.manipulate(uri).rotate(deg).renderAsync();
+  const saved = await image.saveAsync({
+    format: mod.SaveFormat.JPEG,
+    compress: 0.92,
+  });
+  image.release();
+  return saved.uri;
+}
+
 /**
  * The firmware neither scales nor centers: it top-left crops oversized images and
  * draws smaller ones from the top-left corner, so only an exact 1200x1600 file shows

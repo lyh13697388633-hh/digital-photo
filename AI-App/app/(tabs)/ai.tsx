@@ -1,17 +1,25 @@
 import React, { useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
 import { Button, Dialog, Portal, Text } from "react-native-paper";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../../src/i18n";
 import { palette } from "../../src/theme";
+import { useApiKey } from "../../src/store/aiSettings";
+import { useAiWorks } from "../../src/store/aiWorks";
+import { STAGE_KEYS, useGeneration } from "../../src/ai/useGeneration";
 
 const STYLES = ["真实摄影", "温馨插画", "水彩"] as const;
-
-const WORKS = [
-  { title: "晨雾山谷", img: require("../../assets/ai-work-mist.png") },
-  { title: "海边黄昏", img: require("../../assets/ai-work-dusk.png") },
-] as const;
 
 const CARD_BG = "#FBF8F2";
 const CARD_BORDER = "#EFE8DC";
@@ -22,9 +30,42 @@ const PLACEHOLDER = "#B8B0A6";
 export default function AiCreative() {
   const insets = useSafeAreaInsets();
   const t = useT();
+  const router = useRouter();
+  const apiKey = useApiKey();
+  const works = useAiWorks();
+  const { stage, error, run, clearError } = useGeneration();
   const [prompt, setPrompt] = useState("");
   const [style, setStyle] = useState<(typeof STYLES)[number]>(STYLES[0]);
-  const [cloudNotice, setCloudNotice] = useState(false);
+  const [refUri, setRefUri] = useState<string | null>(null);
+  const [inputHint, setInputHint] = useState(false);
+  const [needKey, setNeedKey] = useState(false);
+
+  const recent = works.slice(0, 2);
+  const keyError =
+    error?.key === "AI 服务未配置" || error?.key === "API Key 无效或无权限，请到 AI 服务设置检查";
+
+  const pickReference = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.9,
+    });
+    if (!result.canceled && result.assets[0]) setRefUri(result.assets[0].uri);
+  };
+
+  const generate = async () => {
+    if (stage) return;
+    if (!apiKey) {
+      setNeedKey(true);
+      return;
+    }
+    if (!prompt.trim()) {
+      setInputHint(true);
+      return;
+    }
+    setInputHint(false);
+    const work = await run({ idea: prompt.trim(), style, refUri });
+    if (work) setPrompt("");
+  };
 
   return (
     <ScrollView
@@ -41,17 +82,41 @@ export default function AiCreative() {
       <View style={styles.card}>
         <TextInput
           value={prompt}
-          onChangeText={setPrompt}
+          onChangeText={(v) => {
+            setPrompt(v);
+            if (inputHint) setInputHint(false);
+          }}
           multiline
+          editable={!stage}
           placeholder={`${t("描述你想要的画面")}，\n${t("例如：清晨的湖面，薄雾和暖阳")}`}
           placeholderTextColor={PLACEHOLDER}
           style={styles.input}
         />
+        {inputHint ? <Text style={styles.inputHint}>{t("先写一句画面描述")}</Text> : null}
 
-        <View style={styles.refChip}>
-          <Image source={require("../../assets/ai-work-mist.png")} style={styles.refImage} />
-          <Text style={styles.refLabel}>{t("参考图")}</Text>
+        <View style={styles.refRow}>
+          <Pressable style={[styles.refChip, !refUri && styles.refChipEmpty]} onPress={pickReference}>
+            {refUri ? (
+              <Image source={{ uri: refUri }} style={styles.refImage} />
+            ) : (
+              <View style={styles.refEmptyIcon}>
+                <Ionicons name="image-outline" size={22} color={PLACEHOLDER} />
+              </View>
+            )}
+            <Text style={styles.refLabel}>{refUri ? t("参考图") : t("添加参考图")}</Text>
+            {refUri ? (
+              <Pressable
+                style={styles.refRemove}
+                hitSlop={8}
+                onPress={() => setRefUri(null)}
+                accessibilityLabel={t("移除参考图")}
+              >
+                <Ionicons name="close-circle" size={18} color={palette.textSecondary} />
+              </Pressable>
+            ) : null}
+          </Pressable>
         </View>
+        {refUri ? <Text style={styles.refHint}>{t("参考图已添加，将按图生图重绘")}</Text> : null}
 
         <View style={styles.styleRow}>
           {STYLES.map((s) => {
@@ -62,42 +127,88 @@ export default function AiCreative() {
                 style={[styles.chip, active && styles.chipActive]}
                 onPress={() => setStyle(s)}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{t(s)}</Text>
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                  numberOfLines={2}
+                >
+                  {t(s)}
+                </Text>
               </Pressable>
             );
           })}
         </View>
 
-        <Pressable style={styles.generate} onPress={() => setCloudNotice(true)}>
-          <Ionicons name="sparkles" size={20} color="#FFFFFF" />
-          <Text style={styles.generateText}>{t("生成图片")}</Text>
+        <Pressable style={styles.generate} onPress={generate} disabled={!!stage}>
+          {stage ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Ionicons name="sparkles" size={20} color="#FFFFFF" />
+          )}
+          <Text style={styles.generateText} numberOfLines={2}>
+            {stage ? t(STAGE_KEYS[stage]) : t("生成图片")}
+          </Text>
         </Pressable>
       </View>
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>{t("最近生成")}</Text>
-        <Text style={styles.sectionLink}>{t("查看全部")}</Text>
+        <Pressable onPress={() => router.push("/ai-history")} hitSlop={8}>
+          <Text style={styles.sectionLink}>{t("查看全部")}</Text>
+        </Pressable>
       </View>
 
-      <View style={styles.grid}>
-        {WORKS.map((w) => (
-          <View key={w.title} style={styles.gridItem}>
-            <Image source={w.img} style={styles.workImage} />
-            <Text style={styles.workTitle}>{t(w.title)}</Text>
-          </View>
-        ))}
-      </View>
+      {recent.length === 0 ? (
+        <Text style={styles.emptyHint}>{t("还没有生成记录，写一句话开始创作")}</Text>
+      ) : (
+        <View style={styles.grid}>
+          {recent.map((w) => (
+            <Pressable key={w.id} style={styles.gridItem} onPress={() => router.push(`/ai-result?id=${w.id}`)}>
+              <Image source={{ uri: w.uri }} style={styles.workImage} />
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       <Portal>
-        <Dialog visible={cloudNotice} onDismiss={() => setCloudNotice(false)}>
-          <Dialog.Title>{t("生成服务未接入")}</Dialog.Title>
+        <Dialog visible={needKey} onDismiss={() => setNeedKey(false)}>
+          <Dialog.Title>{t("AI 服务未配置")}</Dialog.Title>
           <Dialog.Content>
             <Text style={styles.dialogText}>
-              {t("云端生成服务尚未接入，本期仅预览界面；接入后可生成图片、保存入相册并推送到相框播放。")}
+              {t("需要先在设置中填写阿里云百炼 API Key，才能生成图片。")}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setCloudNotice(false)}>{t("知道了")}</Button>
+            <Button onPress={() => setNeedKey(false)}>{t("取消")}</Button>
+            <Button
+              textColor={palette.accent}
+              onPress={() => {
+                setNeedKey(false);
+                router.push("/ai-settings");
+              }}
+            >
+              {t("去设置")}
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog visible={!!error} onDismiss={clearError}>
+          <Dialog.Title>{t("生成失败")}</Dialog.Title>
+          <Dialog.Content>
+            <Text style={styles.dialogText}>{error ? t(error.key, { msg: error.msg ?? "" }) : ""}</Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={clearError}>{t("知道了")}</Button>
+            {keyError ? (
+              <Button
+                textColor={palette.accent}
+                onPress={() => {
+                  clearError();
+                  router.push("/ai-settings");
+                }}
+              >
+                {t("去设置")}
+              </Button>
+            ) : null}
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -123,41 +234,54 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
     padding: 0,
   },
+  inputHint: { color: palette.danger, fontSize: 13, marginTop: 6 },
+  refRow: { flexDirection: "row", marginTop: 4 },
   refChip: {
-    alignSelf: "flex-start",
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     padding: 6,
     alignItems: "center",
-    marginTop: 4,
   },
+  refChipEmpty: {
+    backgroundColor: CHIP_BG,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: CHIP_BORDER,
+  },
+  refEmptyIcon: { width: 76, height: 64, alignItems: "center", justifyContent: "center" },
   refImage: { width: 76, height: 64, borderRadius: 10 },
   refLabel: { color: palette.textSecondary, fontSize: 11, marginTop: 4 },
-  styleRow: { flexDirection: "row", gap: 12, marginTop: 16 },
+  refRemove: { position: "absolute", top: -6, right: -6 },
+  refHint: { color: palette.textSecondary, fontSize: 12, marginTop: 8 },
+  styleRow: { flexDirection: "row", gap: 10, marginTop: 16 },
   chip: {
     flex: 1,
-    height: 52,
+    minHeight: 52,
     borderRadius: 12,
     backgroundColor: CHIP_BG,
     borderWidth: 1,
     borderColor: CHIP_BORDER,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 4,
+    paddingVertical: 8,
   },
   chipActive: { backgroundColor: "#FDF7EF", borderColor: palette.accent, borderWidth: 1.5 },
-  chipText: { color: "#8A8578", fontSize: 15 },
+  chipText: { color: "#8A8578", fontSize: 14, textAlign: "center" },
   chipTextActive: { color: palette.accent, fontWeight: "600" },
   generate: {
     marginTop: 18,
-    height: 58,
+    minHeight: 58,
     borderRadius: 29,
     backgroundColor: palette.accent,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
-  generateText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },
+  generateText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700", flexShrink: 1, textAlign: "center" },
   sectionRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -165,11 +289,11 @@ const styles = StyleSheet.create({
     marginTop: 28,
     marginBottom: 14,
   },
-  sectionTitle: { color: palette.text, fontSize: 18, fontWeight: "800" },
-  sectionLink: { color: palette.textSecondary, fontSize: 14 },
+  sectionTitle: { color: palette.text, fontSize: 18, fontWeight: "800", flexShrink: 1 },
+  sectionLink: { color: palette.textSecondary, fontSize: 14, marginLeft: 12 },
+  emptyHint: { color: palette.textSecondary, fontSize: 14 },
   grid: { flexDirection: "row", gap: 16 },
   gridItem: { flex: 1 },
   workImage: { width: "100%", height: 152, borderRadius: 14, resizeMode: "cover" },
-  workTitle: { color: palette.text, fontSize: 16, marginTop: 10 },
   dialogText: { color: palette.text, fontSize: 14, lineHeight: 22 },
 });

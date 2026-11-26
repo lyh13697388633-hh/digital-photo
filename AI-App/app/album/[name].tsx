@@ -17,7 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ScreenHeader } from "../../src/components/ScreenHeader";
 import { DeviceImage } from "../../src/components/DeviceImage";
 import type { PickedFile } from "../../src/device/api";
-import { GalleryImage } from "../../src/device/types";
+import { DeviceInfo, GalleryImage } from "../../src/device/types";
 import {
   resolveAlbumName,
   useAlbumImages,
@@ -29,6 +29,8 @@ import { useT } from "../../src/i18n";
 import { palette } from "../../src/theme";
 import { fitToScreen } from "../../src/utils/imageFit";
 import { cachedFitted, fittedName, fitToCache } from "../../src/utils/fitPush";
+import { getRotation, setRotation } from "../../src/store/imageRotation";
+import { isScreenAffected, updateScreenAfterDelete } from "../../src/utils/deletedPlayback";
 
 export default function AlbumDetail() {
   const { name: dir } = useLocalSearchParams<{ name: string }>();
@@ -47,7 +49,11 @@ export default function AlbumDetail() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [viewing, setViewing] = useState<GalleryImage | null>(null);
+  const [deg, setDeg] = useState(0);
+  const [stage, setStage] = useState({ w: 0, h: 0 });
   const [playing, setPlaying] = useState(false);
+  const [screenFix, setScreenFix] = useState<{ info: DeviceInfo; remaining: GalleryImage[] } | null>(null);
+  const [fixing, setFixing] = useState(false);
 
   const data = useMemo(() => images.data ?? [], [images.data]);
   const displayName = resolveAlbumName(names.data, current?.sn ?? "", dir);
@@ -59,6 +65,18 @@ export default function AlbumDetail() {
       else next.add(img.name);
       return next;
     });
+  };
+
+  const openViewer = (img: GalleryImage) => {
+    setViewing(img);
+    setDeg(getRotation(current?.sn ?? "", img.name));
+  };
+
+  const rotateViewing = () => {
+    if (!viewing) return;
+    const next = (deg + 90) % 360;
+    setDeg(next);
+    setRotation(current?.sn ?? "", viewing.name, next);
   };
 
   const pickAndUpload = async () => {
@@ -99,10 +117,16 @@ export default function AlbumDetail() {
     if (!api) return;
     setConfirmDelete(false);
     setBusy("删除中");
+    const deleted = [...selected];
+    const remaining = data.filter((i) => !deleted.includes(i.name));
     try {
-      await api.deleteImages([...selected], dir);
+      await api.deleteImages(deleted, dir);
       setSelected(new Set());
       setSelecting(false);
+      const info = await api.deviceInfo().catch(() => null);
+      if (info && isScreenAffected(info, dir, deleted, false, remaining.length)) {
+        setScreenFix({ info, remaining });
+      }
     } catch (e) {
       setToast(t("删除失败：{msg}", { msg: (e as Error).message }));
     } finally {
@@ -110,6 +134,21 @@ export default function AlbumDetail() {
       // per-file requests can fail midway, so refresh either way
       await queryClient.invalidateQueries({ queryKey: ["gallery", current?.sn, dir] });
       await queryClient.invalidateQueries({ queryKey: ["albums", current?.sn] });
+    }
+  };
+
+  const doFixScreen = async () => {
+    if (!api || !screenFix) return;
+    setFixing(true);
+    try {
+      const result = await updateScreenAfterDelete(api, screenFix.info, dir, screenFix.remaining);
+      setScreenFix(null);
+      void queryClient.invalidateQueries({ queryKey: ["deviceInfo", current?.sn] });
+      setToast(result === "cleared" ? t("屏幕已刷白") : t("已推送，相框正在刷新显示"));
+    } catch (e) {
+      setToast(t("推送失败：{msg}", { msg: (e as Error).message }));
+    } finally {
+      setFixing(false);
     }
   };
 
@@ -126,7 +165,7 @@ export default function AlbumDetail() {
       // Firmware top-left-crops anything not exactly panel-sized, so the image is
       // re-fitted into the hidden cache gallery before /show (reused once cached).
       const t2 = Date.now();
-      const image = await fitToCache(api, viewing.name, have);
+      const image = await fitToCache(api, viewing.name, have, deg);
       console.log(`[push] 补边与上传 ${Date.now() - t2}ms`);
       const t3 = Date.now();
       await api.show({ play_type: 0, image });
@@ -138,6 +177,7 @@ export default function AlbumDetail() {
       setViewing(null);
       setToast(t("已推送，相框正在刷新显示"));
     } catch (e) {
+      console.warn(`[push] 推送失败: ${(e as Error).message}`);
       setToast(t("推送失败：{msg}", { msg: (e as Error).message }));
     } finally {
       setPlaying(false);
@@ -147,7 +187,7 @@ export default function AlbumDetail() {
   const renderItem = ({ item }: { item: GalleryImage }) => (
     <TouchableOpacity
       style={styles.cell}
-      onPress={() => (selecting ? toggle(item) : setViewing(item))}
+      onPress={() => (selecting ? toggle(item) : openViewer(item))}
       activeOpacity={0.8}
     >
       <DeviceImage url={api?.imageUrl(item.name) ?? ""} style={styles.thumb} />
@@ -249,12 +289,37 @@ export default function AlbumDetail() {
           >
             <Ionicons name="close" size={26} color="#FFFFFF" />
           </TouchableOpacity>
-          <DeviceImage
-            url={viewing ? api?.imageUrl(viewing.name) ?? "" : ""}
-            style={styles.viewerImage}
-            contentFit="contain"
-          />
+          <View
+            style={styles.viewerStage}
+            onLayout={(e) =>
+              setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
+            }
+          >
+            {viewing && stage.w > 0 ? (
+              <View
+                style={{
+                  width: deg % 180 === 0 ? stage.w : stage.h,
+                  height: deg % 180 === 0 ? stage.h : stage.w,
+                  transform: [{ rotate: `${deg}deg` }],
+                }}
+              >
+                <DeviceImage
+                  url={api?.imageUrl(viewing.name) ?? ""}
+                  style={styles.viewerImage}
+                  contentFit="contain"
+                />
+              </View>
+            ) : null}
+          </View>
           <View style={styles.viewerFooter}>
+            <Pressable
+              style={styles.rotateBtn}
+              onPress={rotateViewing}
+              accessibilityLabel={t("旋转")}
+            >
+              <Ionicons name="refresh" size={deg ? 20 : 24} color="#FFFFFF" />
+              {deg ? <Text style={styles.rotateDeg}>{deg}°</Text> : null}
+            </Pressable>
             <Pressable
               style={[styles.playBtn, (playing || !api) && styles.playBtnDisabled]}
               onPress={playCurrent}
@@ -283,6 +348,22 @@ export default function AlbumDetail() {
             <Button onPress={() => setConfirmDelete(false)}>{t("取消")}</Button>
             <Button onPress={doDelete} textColor={palette.danger}>
               {t("删除")}
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+        <Dialog visible={screenFix !== null} onDismiss={() => setScreenFix(null)}>
+          <Dialog.Title>{t("屏幕仍显示已删除的照片")}</Dialog.Title>
+          <Dialog.Content>
+            <Text>
+              {screenFix?.remaining.length
+                ? t("相框不会自动清除屏幕画面，可立即改为显示其他照片。")
+                : t("相框不会自动清除屏幕画面，相册已空，可立即刷白。")}
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setScreenFix(null)}>{t("稍后")}</Button>
+            <Button onPress={doFixScreen} loading={fixing} textColor={palette.primary}>
+              {screenFix?.remaining.length ? t("立即更新") : t("刷白屏幕")}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -332,9 +413,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  viewerStage: { flex: 1, alignItems: "center", justifyContent: "center" },
   viewerImage: { flex: 1 },
-  viewerFooter: { padding: 20, paddingBottom: 36 },
+  viewerFooter: { flexDirection: "row", alignItems: "center", gap: 12, padding: 20, paddingBottom: 36 },
+  rotateBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF88",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rotateDeg: { color: "#FFFFFF", fontSize: 10, fontWeight: "700", marginTop: 1 },
   playBtn: {
+    flex: 1,
     height: 56,
     borderRadius: 28,
     backgroundColor: palette.primary,

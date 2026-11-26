@@ -30,6 +30,9 @@ export const LEGACY_FIT_CACHE_GALLERY = "appcache";
 /** Hidden gallery holding screen-fitted copies pushed by 播放此照片. */
 export const FIT_CACHE_GALLERY = "appcache_v2";
 
+/** Dedicated album for AI-generated images; display name resolves to t("AI 创意"). */
+export const AI_ALBUM_DIR = "ai";
+
 export function isFitCacheGallery(name: string): boolean {
   return name === LEGACY_FIT_CACHE_GALLERY || name === FIT_CACHE_GALLERY;
 }
@@ -177,6 +180,11 @@ export class DeviceApi {
 
   async stop(): Promise<void> {
     await this.http.post("/stop");
+  }
+
+  /** v1.6.0+: also wipes rotation settings, leaving play_type=0 with no current image. */
+  async clearScreen(): Promise<void> {
+    await this.http.post("/clearScreen");
   }
 
   /** v1.7.9+: clears images/playlists and resets Wi-Fi + Bluetooth. */

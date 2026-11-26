@@ -47,6 +47,7 @@ const DOT_OFF = "#C9C2B6";
 const NETWORK_DOT: Record<string, string> = {
   online: DOT_ON,
   waking: palette.accent,
+  reconnecting: palette.accent,
 };
 
 function SettingRow({
@@ -78,7 +79,9 @@ function SettingRow({
       <Text style={styles.rowLabel}>{label}</Text>
       {right ?? (
         <View style={styles.rowRight}>
-          <Text style={styles.rowValue}>{value}</Text>
+          <Text style={styles.rowValue} numberOfLines={1}>
+            {value}
+          </Text>
           {chevronVisible ? (
             <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
           ) : null}
@@ -99,7 +102,9 @@ function OptionRow({
 }) {
   return (
     <TouchableOpacity style={styles.option} activeOpacity={0.7} onPress={onPress}>
-      <Text style={styles.optionText}>{label}</Text>
+      <Text style={styles.optionText} numberOfLines={2}>
+        {label}
+      </Text>
       {active ? <Ionicons name="checkmark" size={20} color={palette.primary} /> : null}
     </TouchableOpacity>
   );
@@ -465,7 +470,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   deviceName: { fontSize: 22, fontWeight: "800", color: palette.text },
-  deviceMeta: { flexDirection: "row", alignItems: "center", marginTop: 10, gap: 12 },
+  deviceMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", marginTop: 10, gap: 12, rowGap: 6 },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   metaSep: { width: 1, height: 12, backgroundColor: CARD_BORDER },
   metaText: { color: VALUE_COLOR, fontSize: 14 },
@@ -487,8 +492,8 @@ const styles = StyleSheet.create({
   rowDivider: { borderBottomWidth: 1, borderBottomColor: CARD_BORDER },
   rowIcon: { marginRight: 12 },
   rowLabel: { flex: 1, color: palette.text, fontSize: 15 },
-  rowRight: { flexDirection: "row", alignItems: "center", gap: 4 },
-  rowValue: { color: VALUE_COLOR, fontSize: 14 },
+  rowRight: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, marginLeft: 8 },
+  rowValue: { color: VALUE_COLOR, fontSize: 14, flexShrink: 1, textAlign: "right" },
   hint: { color: palette.textSecondary, fontSize: 12, marginTop: 8, marginLeft: 4 },
   option: {
     flexDirection: "row",
@@ -498,7 +503,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#F0EAE1",
   },
-  optionText: { color: palette.text, fontSize: 15 },
+  optionText: { color: palette.text, fontSize: 15, flexShrink: 1, marginRight: 8 },
   unbindBtn: { borderRadius: 28, borderColor: palette.danger, marginTop: 24 },
   unbindContent: { height: 52 },
   version: { textAlign: "center", color: palette.textSecondary, marginTop: 24, fontSize: 12 },

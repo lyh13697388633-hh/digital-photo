@@ -6,10 +6,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenHeader } from "../src/components/ScreenHeader";
 import { DeviceImage } from "../src/components/DeviceImage";
+import type { DeviceInfo } from "../src/device/types";
 import { resolveAlbumName, useAlbumNames, useAlbums } from "../src/hooks/useDeviceData";
 import { useDevices } from "../src/providers/DeviceProvider";
 import { useT } from "../src/i18n";
 import { palette } from "../src/theme";
+import { isScreenAffected, updateScreenAfterDelete } from "../src/utils/deletedPlayback";
 
 export default function Albums() {
   const router = useRouter();
@@ -25,6 +27,8 @@ export default function Albums() {
   const [createValue, setCreateValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [screenFix, setScreenFix] = useState<{ info: DeviceInfo; dir: string } | null>(null);
+  const [fixing, setFixing] = useState(false);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["albums", current?.sn] });
@@ -35,14 +39,32 @@ export default function Albums() {
     if (!api || !deleteTarget) return;
     setBusy(true);
     setError(null);
+    const dir = deleteTarget;
     try {
-      await api.deleteGallery(deleteTarget);
+      await api.deleteGallery(dir);
       setDeleteTarget(null);
       await refresh();
+      const info = await api.deviceInfo().catch(() => null);
+      if (info && isScreenAffected(info, dir, [], true, 0)) setScreenFix({ info, dir });
     } catch (e) {
       setError(t("删除失败：{msg}", { msg: (e as Error).message }));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const doFixScreen = async () => {
+    if (!api || !screenFix) return;
+    setFixing(true);
+    setError(null);
+    try {
+      await updateScreenAfterDelete(api, screenFix.info, screenFix.dir, []);
+      setScreenFix(null);
+      void queryClient.invalidateQueries({ queryKey: ["deviceInfo", current?.sn] });
+    } catch (e) {
+      setError(t("推送失败：{msg}", { msg: (e as Error).message }));
+    } finally {
+      setFixing(false);
     }
   };
 
@@ -149,6 +171,20 @@ export default function Albums() {
             <Button onPress={() => setDeleteTarget(null)}>{t("取消")}</Button>
             <Button onPress={doDelete} loading={busy} textColor={palette.danger}>
               {t("删除")}
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog visible={screenFix !== null} onDismiss={() => setScreenFix(null)}>
+          <Dialog.Title>{t("屏幕仍显示已删除的照片")}</Dialog.Title>
+          <Dialog.Content>
+            <Text>{t("相框不会自动清除屏幕画面，相册已空，可立即刷白。")}</Text>
+            {error && <HelperText type="error">{error}</HelperText>}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setScreenFix(null)}>{t("稍后")}</Button>
+            <Button onPress={doFixScreen} loading={fixing} textColor={palette.primary}>
+              {t("刷白屏幕")}
             </Button>
           </Dialog.Actions>
         </Dialog>

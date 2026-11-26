@@ -1,8 +1,10 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { isFitCacheGallery, type DeviceApi } from "../device/api";
+import { AI_ALBUM_DIR, isFitCacheGallery, type DeviceApi } from "../device/api";
 import { DeviceInfo, GalleryImage } from "../device/types";
 import { useDevices } from "../providers/DeviceProvider";
 import { albumNameKey, loadAlbumNames } from "../store/devices";
+import { t } from "../i18n";
+import type { MessageKey } from "../i18n/zh";
 
 export function useDeviceInfo() {
   const { api, current, upsert, connection, notifyDeviceOnline, notifyDeviceOffline } =
@@ -31,8 +33,14 @@ export function useDeviceInfo() {
     },
     enabled: !!api,
     retry: 0,
+    // Offline keeps a slow poll so the frame recovers on its own; needs-pairing
+    // requires user action, so polling there is pointless.
     refetchInterval:
-      connection === "offline" || connection === "needs-pairing" ? false : 30_000,
+      connection === "needs-pairing"
+        ? false
+        : connection === "offline" || connection === "reconnecting"
+          ? 15_000
+          : 30_000,
   });
 }
 
@@ -92,21 +100,29 @@ export function useAlbums() {
     queryKey: ["albums", current?.sn],
     queryFn: async (): Promise<AlbumSummary[]> => {
       const dirs = await api!.galleryList();
-      return Promise.all(
-        dirs.map(async (dir): Promise<AlbumSummary> => {
+      // The frame serves one request at a time; a burst of parallel album reads
+      // queues up behind itself and starves deviceInfo. Two workers max.
+      const results: AlbumSummary[] = [];
+      let next = 0;
+      const worker = async () => {
+        while (next < dirs.length) {
+          const i = next++;
+          const dir = dirs[i];
           try {
             const images = await withTimeout(api!.gallery(dir), ALBUM_TIMEOUT);
-            return {
+            results[i] = {
               dir,
               count: images.length,
               cover: images[0],
-              imageNames: images.map((i) => bareName(i.name)),
+              imageNames: images.map((img) => bareName(img.name)),
             };
           } catch {
-            return { dir, count: 0, cover: undefined, imageNames: [] };
+            results[i] = { dir, count: 0, cover: undefined, imageNames: [] };
           }
-        }),
-      );
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      return results;
     },
     enabled: !!api,
     retry: 0,
@@ -131,11 +147,20 @@ export function useAlbumNames() {
   });
 }
 
+/** Firmware/system album dirs whose names localize with the UI language. */
+const SYSTEM_ALBUM_KEYS: Record<string, MessageKey> = {
+  [AI_ALBUM_DIR]: "AI 创意",
+  default: "默认相册",
+  相册: "相册",
+};
+
 export function resolveAlbumName(
   map: Record<string, string> | undefined,
   sn: string,
   dir: string,
 ): string {
+  const systemKey = SYSTEM_ALBUM_KEYS[dir];
+  if (systemKey) return t(systemKey);
   return map?.[albumNameKey(sn, dir)] ?? dir;
 }
 

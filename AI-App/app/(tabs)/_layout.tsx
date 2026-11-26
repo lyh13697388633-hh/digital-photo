@@ -78,7 +78,14 @@ function TabItem({
           size={focused ? 19 : 21}
           color={focused ? "#FFFFFF" : palette.textSecondary}
         />
-        <Text style={[styles.label, focused && styles.labelActive]}>{label}</Text>
+        <Text
+          style={[styles.label, focused && styles.labelActive]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
+          {label}
+        </Text>
       </Animated.View>
     </Pressable>
   );
@@ -156,22 +163,24 @@ const styles = StyleSheet.create({
   },
   item: { flex: 1, alignItems: "center", justifyContent: "center" },
   itemPressed: { opacity: 0.65 },
-  inner: { alignItems: "center", justifyContent: "center" },
+  inner: { alignItems: "center", justifyContent: "center", maxWidth: "100%" },
   inactiveTab: {
     flexDirection: "column",
     gap: 3,
-    width: 74,
+    width: "100%",
     height: 50,
     borderRadius: 20,
+    paddingHorizontal: 4,
   },
   activePill: {
     flexDirection: "row",
     gap: 6,
-    width: 96,
+    minWidth: 74,
     height: 44,
     borderRadius: 22,
+    paddingHorizontal: 10,
     backgroundColor: ACTIVE_BG,
   },
-  label: { fontSize: 11.5, fontWeight: "600", color: palette.textSecondary },
+  label: { fontSize: 11.5, fontWeight: "600", color: palette.textSecondary, flexShrink: 1 },
   labelActive: { color: "#FFFFFF", fontWeight: "700" },
 });

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Modal,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -13,7 +14,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DeviceImage } from "../../src/components/DeviceImage";
 import {
   resolveAlbumName,
-  resolveShownAlbum,
   useAlbumNames,
   useAlbums,
   useDeviceInfo,
@@ -21,6 +21,7 @@ import {
 import { useNetworkStatus } from "../../src/hooks/useNetworkStatus";
 import { sameSubnet, usePhoneWifi } from "../../src/hooks/usePhoneWifi";
 import { useDevices } from "../../src/providers/DeviceProvider";
+import { rotationOf } from "../../src/utils/fitPush";
 import { t, useT } from "../../src/i18n";
 import { palette } from "../../src/theme";
 
@@ -45,8 +46,9 @@ export default function Home() {
     connection,
     connectionIssue,
     lastSyncAt,
-    wakeAttempt,
+    wakePhase,
     refreshConnection,
+    cancelWake,
   } = useDevices();
   const { isConnected } = useNetworkStatus();
   const phoneWifi = usePhoneWifi();
@@ -54,6 +56,9 @@ export default function Home() {
   const albums = useAlbums();
   const names = useAlbumNames();
   const [coverFailed, setCoverFailed] = useState(false);
+  const [coverBox, setCoverBox] = useState({ w: 0, h: 0 });
+  const [zoomed, setZoomed] = useState(false);
+  const [zoomBox, setZoomBox] = useState({ w: 0, h: 0 });
 
   const coverUrl = info.data?.image && api ? api.imageUrl(info.data.image) : "";
   useEffect(() => setCoverFailed(false), [coverUrl]);
@@ -72,12 +77,16 @@ export default function Home() {
   }
 
   const d = info.data;
-  const shownAlbum = resolveShownAlbum(d, albums.data, d?.gallery);
+  // The frame file carries rotated pixels; turn the preview back so the photo
+  // stays upright in the app, and flag 90/270 as landscape viewing.
+  const shownDeg = rotationOf(d?.image ?? "");
+  const landscape = shownDeg === 90 || shownDeg === 270;
 
   const waking = connection === "probing" || connection === "waking";
   const needsPairing = connection === "needs-pairing";
-  const offline = !waking && !needsPairing && (connection === "offline" || info.isError);
-  const connecting = !waking && !needsPairing && !offline && !d;
+  const offline = !waking && !needsPairing && connection === "offline";
+  const reconnecting = !waking && !needsPairing && connection === "reconnecting";
+  const connecting = !waking && !needsPairing && !offline && !reconnecting && !d;
 
   const issueText =
     connectionIssue === "bluetooth-off"
@@ -97,21 +106,27 @@ export default function Home() {
                   : null;
 
   const statusLine = waking
-    ? wakeAttempt > 1
-      ? t("正在唤醒相框（第 {n} 次尝试）…", { n: wakeAttempt })
-      : t("正在唤醒相框…")
+    ? connection === "probing"
+      ? t("正在连接相框…")
+      : wakePhase === "rebooting"
+        ? t("已唤醒，相框重启中…")
+        : wakePhase === "waiting-network"
+          ? t("相框已启动，等待连回 Wi-Fi…")
+          : t("正在连接相框蓝牙…")
     : needsPairing
       ? connectionIssue === "wifi-failed"
         ? t("相框 Wi-Fi 连接失败，需要重新配网")
         : t("相框已断开 Wi-Fi，需要重新配网")
       : offline
         ? issueText ?? t("相框离线 · {status}", { status: lastSyncLabel(lastSyncAt) })
-        : connecting
-          ? t("正在连接相框…")
-          : t("{ssid} · 电量 {n}%", {
-              ssid: d?.sta_ssid || t("未连接 Wi-Fi"),
-              n: d?.battery ?? "--",
-            });
+        : reconnecting
+          ? t("重连中…")
+          : connecting
+            ? t("正在连接相框…")
+            : t("{ssid} · 电量 {n}%", {
+                ssid: d?.sta_ssid || t("未连接 Wi-Fi"),
+                n: d?.battery ?? "--",
+              });
   const statusIsProblem = needsPairing || offline;
 
   const frameSsid = d?.sta_ssid || current.lastSsid || null;
@@ -195,6 +210,11 @@ export default function Home() {
             <Text style={styles.placeholderText}>
               {waking ? t("正在唤醒相框，屏幕画面稍后显示") : t("正在读取相框画面")}
             </Text>
+            {waking ? (
+              <Button mode="text" textColor={palette.textSecondary} onPress={cancelWake}>
+                {t("取消")}
+              </Button>
+            ) : null}
           </View>
         ) : needsPairing ? (
           <View style={[styles.cover, styles.placeholder]}>
@@ -245,17 +265,39 @@ export default function Home() {
           <TouchableOpacity
             activeOpacity={0.9}
             disabled={!d?.image}
-            onPress={() =>
-              shownAlbum
-                ? router.push({ pathname: "/album/[name]", params: { name: shownAlbum } })
-                : router.push("/albums")
+            onPress={() => setZoomed(true)}
+            style={[styles.cover, styles.coverCenter]}
+            onLayout={(e) =>
+              setCoverBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
             }
           >
-            <DeviceImage
-              url={d?.image ? api.imageUrl(d.image) : ""}
-              style={styles.cover}
-              onError={() => setCoverFailed(true)}
-            />
+            {shownDeg !== 0 && coverBox.w > 0 ? (
+              <View
+                style={{
+                  width: shownDeg % 180 === 0 ? coverBox.w : coverBox.h,
+                  height: shownDeg % 180 === 0 ? coverBox.h : coverBox.w,
+                  transform: [{ rotate: `${-shownDeg}deg` }],
+                }}
+              >
+                <DeviceImage
+                  url={d?.image ? api.imageUrl(d.image) : ""}
+                  style={styles.coverFill}
+                  onError={() => setCoverFailed(true)}
+                />
+              </View>
+            ) : (
+              <DeviceImage
+                url={d?.image ? api.imageUrl(d.image) : ""}
+                style={styles.coverFill}
+                onError={() => setCoverFailed(true)}
+              />
+            )}
+            {landscape ? (
+              <View style={styles.landscapeBadge}>
+                <Ionicons name="phone-landscape" size={14} color={palette.text} />
+                <Text style={styles.landscapeBadgeText}>{t("横向展示")}</Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         )}
 
@@ -305,6 +347,58 @@ export default function Home() {
           </ScrollView>
         )}
       </ScrollView>
+      <Modal
+        visible={zoomed && !!d?.image}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setZoomed(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setZoomed(false)}
+          style={styles.zoomBackdrop}
+        >
+          <View
+            style={styles.zoomStage}
+            onLayout={(e) =>
+              setZoomBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
+            }
+          >
+            {shownDeg !== 0 && zoomBox.w > 0 ? (
+              <View
+                style={{
+                  width: shownDeg % 180 === 0 ? zoomBox.w : zoomBox.h,
+                  height: shownDeg % 180 === 0 ? zoomBox.h : zoomBox.w,
+                  transform: [{ rotate: `${-shownDeg}deg` }],
+                }}
+              >
+                <DeviceImage
+                  url={d?.image ? api.imageUrl(d.image) : ""}
+                  style={styles.coverFill}
+                  contentFit="contain"
+                />
+              </View>
+            ) : (
+              <DeviceImage
+                url={d?.image ? api.imageUrl(d.image) : ""}
+                style={styles.coverFill}
+                contentFit="contain"
+              />
+            )}
+          </View>
+          <View
+            style={{
+              position: "absolute",
+              bottom: insets.bottom + 12,
+              left: 0,
+              right: 0,
+              alignItems: "center",
+            }}
+          >
+            <Text style={styles.zoomHint}>{t("轻点屏幕关闭")}</Text>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -312,8 +406,8 @@ export default function Home() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.background },
   center: { alignItems: "center", justifyContent: "center" },
-  offline: { backgroundColor: "#FEF3C7", paddingVertical: 6, alignItems: "center" },
-  offlineText: { color: "#92400E", fontSize: 12 },
+  offline: { backgroundColor: "#FEF3C7", paddingVertical: 6, paddingHorizontal: 16, alignItems: "center" },
+  offlineText: { color: "#92400E", fontSize: 12, textAlign: "center" },
   wifiWarn: {
     flexDirection: "row",
     gap: 10,
@@ -345,6 +439,28 @@ const styles = StyleSheet.create({
   },
   switchText: { color: palette.textSecondary, fontSize: 12 },
   cover: { width: "100%", height: 320, borderRadius: 16, backgroundColor: palette.divider },
+  coverCenter: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  coverFill: { width: "100%", height: "100%" },
+  landscapeBadge: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#F6EFE4",
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  landscapeBadgeText: { color: palette.text, fontSize: 12, fontWeight: "600" },
+  zoomBackdrop: { flex: 1, backgroundColor: "#000" },
+  zoomStage: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  zoomHint: { color: "#FFFFFFAA", fontSize: 12 },
   placeholder: {
     alignItems: "center",
     justifyContent: "center",
@@ -355,7 +471,7 @@ const styles = StyleSheet.create({
     borderColor: palette.divider,
   },
   placeholderText: { color: palette.textSecondary, fontSize: 14, textAlign: "center" },
-  placeholderRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  placeholderRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 4 },
   placeholderBtn: { borderRadius: 20 },
   sectionRow: {
     flexDirection: "row",

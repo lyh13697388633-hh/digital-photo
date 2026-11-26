@@ -23,6 +23,7 @@ export interface DeviceInfo {
   gallery: string;
   playlist: string;
   play_type: number;
+  play_duration?: number;
   beep_on?: boolean;
   time: number;
 }
