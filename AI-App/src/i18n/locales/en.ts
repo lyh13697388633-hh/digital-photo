@@ -120,6 +120,7 @@ export const en: Record<MessageKey, string> = {
   "内容未通过安全审核，请换一句描述": "The content failed safety review. Try a different description.",
   "生成超时，请重试": "Generation timed out. Try again.",
   "网络请求失败，请检查手机网络": "Network request failed. Check the phone's connection.",
+  "下拉重试": "Pull down to retry",
   "参考图过大或读取失败，请换一张": "The reference image is too large or unreadable. Pick another one.",
   "AI 服务设置": "AI service settings",
 
@@ -321,6 +322,7 @@ export const en: Record<MessageKey, string> = {
   "服务正常": "Service is running",
   "出图模型：{model}": "Image model: {model}",
   "服务地址已保存": "Service address saved",
+  "地址格式不对，例：http://192.168.1.5:3000": "Service address format is wrong, e.g. http://192.168.1.5:3000",
   "已恢复默认地址": "Default address restored",
   "仅在需要连到自建或测试服务器时填写；留空使用安装包内置地址。": "Fill this in only to point at your own or a test server. Leave it blank to use the built-in address.",
   "未配置": "Not set",

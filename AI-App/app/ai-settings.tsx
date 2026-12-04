@@ -38,7 +38,11 @@ export default function AiSettings() {
   useEffect(probe, [probe]);
 
   const save = async () => {
-    await setApiBase(draft);
+    const result = await setApiBase(draft);
+    if (!result.ok) {
+      setNotice(t("地址格式不对，例：http://192.168.1.5:3000"));
+      return;
+    }
     setNotice(t("服务地址已保存"));
     probe();
   };

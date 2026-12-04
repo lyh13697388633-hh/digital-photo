@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -15,7 +16,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../../src/i18n";
 import { palette } from "../../src/theme";
-import { fetchServiceInfo, type AiQuota } from "../../src/ai/imageApi";
+import { describeAiError, fetchServiceInfo, type AiQuota } from "../../src/ai/imageApi";
 import { grantAiConsent, hasAiConsent } from "../../src/store/aiSettings";
 import { useAiWorks } from "../../src/store/aiWorks";
 import { STAGE_KEYS, useGeneration } from "../../src/ai/useGeneration";
@@ -40,16 +41,27 @@ export default function AiCreative() {
   const [inputHint, setInputHint] = useState(false);
   const [serviceQuota, setServiceQuota] = useState<AiQuota | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      const info = await fetchServiceInfo();
+      setServiceQuota(info.quota);
+    } catch (e) {
+      // A failed pull must not leave the previous number looking freshly-read.
+      const described = describeAiError(e);
+      setRefreshError(t(described.key, { msg: described.msg ?? "" }));
+    } finally {
+      setRefreshing(false);
+    }
+  }, [t]);
 
   useEffect(() => {
-    let alive = true;
-    fetchServiceInfo()
-      .then((info) => alive && setServiceQuota(info.quota))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
+    void refresh();
+  }, [refresh]);
 
   const recent = works.slice(0, 2);
   const quota = lastQuota ?? serviceQuota;
@@ -98,6 +110,15 @@ export default function AiCreative() {
         paddingBottom: 112,
         paddingHorizontal: 20,
       }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={refresh}
+          tintColor={palette.accent}
+          colors={[palette.accent]}
+          progressBackgroundColor="#FFFFFF"
+        />
+      }
     >
       <Text style={styles.title}>{t("AI 创意")}</Text>
       <Text style={styles.subtitle}>{t("用一句话，生成新的画面")}</Text>
@@ -187,6 +208,13 @@ export default function AiCreative() {
           <Pressable style={styles.supportLink} onPress={() => router.push("/ai-support")}>
             <Text style={styles.supportText}>{t("联系客服充值")}</Text>
           </Pressable>
+        ) : null}
+        {refreshError ? (
+          <Text style={styles.quotaError}>
+            {refreshError}
+            {"  "}
+            <Text style={styles.quotaRetry}>{t("下拉重试")}</Text>
+          </Text>
         ) : null}
       </View>
 
@@ -344,6 +372,8 @@ const styles = StyleSheet.create({
   },
   generateText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700", flexShrink: 1, textAlign: "center" },
   quotaHint: { color: palette.textSecondary, fontSize: 12, textAlign: "center", marginTop: 10 },
+  quotaError: { color: palette.danger, fontSize: 12, textAlign: "center", marginTop: 10 },
+  quotaRetry: { color: palette.accent, fontWeight: "600" },
   supportLink: { alignSelf: "center", marginTop: 4, paddingVertical: 6, paddingHorizontal: 10 },
   supportText: { color: palette.accent, fontSize: 13, fontWeight: "600" },
   sectionRow: {

@@ -120,6 +120,7 @@ export const pt: Record<MessageKey, string> = {
   "内容未通过安全审核，请换一句描述": "O conteúdo não passou na análise de segurança. Tente outra descrição.",
   "生成超时，请重试": "A geração excedeu o tempo limite. Tente novamente.",
   "网络请求失败，请检查手机网络": "Falha na requisição de rede. Verifique a conexão do celular.",
+  "下拉重试": "Deslize para baixo para tentar novamente",
   "参考图过大或读取失败，请换一张": "A imagem de referência é grande demais ou não pôde ser lida. Escolha outra.",
   "AI 服务设置": "Configurações do serviço de IA",
 
@@ -321,6 +322,7 @@ export const pt: Record<MessageKey, string> = {
   "服务正常": "Serviço operacional",
   "出图模型：{model}": "Modelo de imagem: {model}",
   "服务地址已保存": "Endereço do serviço salvo",
+  "地址格式不对，例：http://192.168.1.5:3000": "Formato de endereço inválido, ex.: http://192.168.1.5:3000",
   "已恢复默认地址": "Endereço padrão restaurado",
   "仅在需要连到自建或测试服务器时填写；留空使用安装包内置地址。": "Preencha apenas para apontar para um servidor próprio ou de teste. Deixe em branco para usar o endereço embutido.",
   "未配置": "Não configurado",
