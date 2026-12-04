@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { aiConfig } from "@/lib/ai/config";
-import { deviceIdOf, fail } from "@/lib/ai/http";
+import { fail, snOf } from "@/lib/ai/http";
 import { peekQuota } from "@/lib/ai/quota";
 import { getProvider } from "@/lib/ai/registry";
+import { ensureAiSettings } from "@/lib/ai/settings";
 import type { ImageProvider } from "@/lib/ai/types";
 
 /** Lets the App show which model serves it and how much free quota is left. */
 export async function GET(request: Request) {
+  await ensureAiSettings();
   const cfg = aiConfig();
   let provider: ImageProvider | null = null;
   try {
@@ -16,7 +18,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const quota = await peekQuota(deviceIdOf(request));
+    const quota = await peekQuota(snOf(request));
     return NextResponse.json({
       ready: provider !== null,
       provider: provider?.id ?? cfg.provider,

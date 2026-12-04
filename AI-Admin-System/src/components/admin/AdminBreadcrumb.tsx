@@ -13,6 +13,10 @@ const segmentLabelMap: Record<string, string> = {
   logs: "日志管理",
   oper: "操作日志",
   login: "登录日志",
+  ai: "AI 运营",
+  devices: "设备台账",
+  tickets: "客服工单",
+  settings: "AI 参数",
   profile: "个人中心",
 };
 
