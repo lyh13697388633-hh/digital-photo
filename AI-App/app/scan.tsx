@@ -19,6 +19,7 @@ import { GreetPayload, ScanWifiChunk } from "../src/ble/constants";
 import type { CmdReply } from "../src/ble/constants";
 import { isCmdReply, isGreet, isScanWifi, ScanWifiAssembler } from "../src/ble/protocol";
 import { DeviceApi } from "../src/device/api";
+import { reportPairing } from "../src/ai/supportApi";
 import { useDevices } from "../src/providers/DeviceProvider";
 import { t, useT } from "../src/i18n";
 import { palette } from "../src/theme";
@@ -600,6 +601,14 @@ export default function Scan() {
     console.log(
       `[pair] ${el()} /deviceInfo 成功 sn=${info.sn} ip=${info.sta_ip} ver=${info.version} batt=${info.battery}`,
     );
+    // Pairing is what proves a unit shipped; it runs in the background so a phone with
+    // no signal still finishes setting up, and the next boot retries.
+    void reportPairing({
+      sn: info.sn,
+      boardModel: info.board_model,
+      screenModel: info.screen_model,
+      firmware: info.version,
+    });
     if (direct) {
       await upsert({
         sn: info.sn,
