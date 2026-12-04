@@ -5,13 +5,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { Text } from "react-native-paper";
 import { Ionicons } from "@expo/vector-icons";
 import { useT } from "../i18n";
+import { ImeTextInput } from "./ImeTextInput";
 import { palette } from "../theme";
 
 export interface WifiNetwork {
@@ -144,7 +144,7 @@ export function WifiConfigDialog({
           {manual ? (
             <View style={styles.field}>
               <Ionicons name="wifi-outline" size={18} color={palette.textSecondary} />
-              <TextInput
+              <ImeTextInput
                 value={ssid}
                 onChangeText={setSsid}
                 placeholder={t("输入 Wi-Fi 名称")}
@@ -245,7 +245,7 @@ export function WifiConfigDialog({
           <Text style={[styles.label, styles.labelGap]}>{t("Wi-Fi 密码")}</Text>
           <View style={styles.field}>
             <Ionicons name="lock-closed-outline" size={18} color={palette.textSecondary} />
-            <TextInput
+            <ImeTextInput
               value={pwd}
               onChangeText={setPwd}
               secureTextEntry={!showPwd}

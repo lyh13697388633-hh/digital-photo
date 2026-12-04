@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Dialog, HelperText, Portal, Text } from "react-native-paper";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../src/i18n";
+import { ImeTextInput } from "../src/components/ImeTextInput";
 import { palette } from "../src/theme";
 import { describeAiError, fetchServiceInfo, type AiServiceInfo } from "../src/ai/imageApi";
 import { getApiBase, getApiBaseOverride, setApiBase } from "../src/store/aiSettings";
@@ -120,7 +121,7 @@ export default function AiSettings() {
       <View style={styles.card}>
         <Text style={styles.label}>{t("服务地址（可选）")}</Text>
         <View style={styles.inputRow}>
-          <TextInput
+          <ImeTextInput
             value={draft}
             onChangeText={setDraft}
             placeholder={builtIn || t("未配置")}

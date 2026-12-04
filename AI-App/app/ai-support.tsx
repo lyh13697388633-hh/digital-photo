@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { Button, Text } from "react-native-paper";
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import { ScreenHeader } from "../src/components/ScreenHeader";
 import { useT } from "../src/i18n";
+import { ImeTextInput } from "../src/components/ImeTextInput";
 import { palette } from "../src/theme";
 import { getCurrentSn } from "../src/store/devices";
 import { describeAiError, fetchServiceInfo, type AiQuota } from "../src/ai/imageApi";
@@ -172,7 +172,7 @@ export default function AiSupport() {
         </ScrollView>
 
         <View style={[styles.composer, { paddingBottom: insets.bottom + 12 }]}>
-          <TextInput
+          <ImeTextInput
             style={styles.input}
             value={draft}
             onChangeText={setDraft}
