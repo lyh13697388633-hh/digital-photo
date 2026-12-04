@@ -43,6 +43,11 @@ local.properties
 # probe evidence is local-only
 tools/ble-probe/logs/
 
+# local scratch and verified build output; EAS archives the worktree, so keeping these
+# out stops a 15MB bundle from riding along with every iOS build
+.debug-tmp/
+AI-App/dist-verify/
+
 # misc
 .DS_Store
 Thumbs.db
