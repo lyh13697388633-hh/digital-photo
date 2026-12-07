@@ -159,7 +159,7 @@ export default function AiSettings() {
       </View>
 
       <Text style={styles.modelNote}>
-        {t("AI 创意按相框序列号计费，每台相框赠送 {n} 次，用完可联系客服充值。描述与参考图会发送到我们的服务器用于出图。", {
+        {t("AI 创意按相框序列号计费，每台相框赠送 {n} 次，用完可联系充值。描述与参考图会发送到我们的服务器用于出图。", {
           n: info?.quota.limit ?? 10,
         })}
       </Text>

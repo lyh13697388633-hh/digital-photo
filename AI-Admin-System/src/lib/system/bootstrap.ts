@@ -143,19 +143,6 @@ async function createDefaultMenus(tx: PrismaClient) {
     },
   });
 
-  const aiTicketMenu = await tx.sysMenu.create({
-    data: {
-      parentId: aiRoot.id,
-      name: "客服工单",
-      type: MenuType.MENU,
-      path: "/admin/ai/tickets",
-      component: "admin/ai/tickets/page",
-      perms: "ai:ticket:list",
-      orderNum: 2,
-      status: Status.ACTIVE,
-    },
-  });
-
   const aiSettingMenu = await tx.sysMenu.create({
     data: {
       parentId: aiRoot.id,
@@ -164,7 +151,7 @@ async function createDefaultMenus(tx: PrismaClient) {
       path: "/admin/ai/settings",
       component: "admin/ai/settings/page",
       perms: "ai:setting:list",
-      orderNum: 3,
+      orderNum: 2,
       status: Status.ACTIVE,
     },
   });
@@ -189,7 +176,6 @@ async function createDefaultMenus(tx: PrismaClient) {
     [aiDeviceMenu.id, "调整额度", "ai:device:grant"],
     [aiDeviceMenu.id, "设备设置", "ai:device:update"],
     [aiDeviceMenu.id, "导入序列号", "ai:device:import"],
-    [aiTicketMenu.id, "回复工单", "ai:ticket:reply"],
     [aiSettingMenu.id, "修改全局参数", "ai:setting:update"],
   ] as const;
 
@@ -223,7 +209,6 @@ async function createDefaultMenus(tx: PrismaClient) {
     loginLogMenu.id,
     aiRoot.id,
     aiDeviceMenu.id,
-    aiTicketMenu.id,
     aiSettingMenu.id,
     ...buttonMenus,
   ];

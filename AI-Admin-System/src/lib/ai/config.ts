@@ -9,8 +9,8 @@ const DEFAULTS = {
   globalDailyLimit: 500,
   maxPromptChars: 500,
   maxReferenceMb: 10,
-  ticketMessageChars: 1000,
-  ticketDailyMessages: 20,
+  rechargeKind: "",
+  rechargeValue: "",
 };
 
 function num(raw: string | undefined, fallback: number): number {
@@ -32,8 +32,8 @@ export interface AiConfig {
   globalDailyLimit: number;
   maxPromptChars: number;
   maxReferenceBytes: number;
-  ticketMessageChars: number;
-  ticketDailyMessages: number;
+  rechargeKind: string;
+  rechargeValue: string;
 }
 
 /**
@@ -47,6 +47,8 @@ export interface AiSettingOverrides {
   globalDailyLimit: number | null;
   modelT2i: string | null;
   modelI2i: string | null;
+  rechargeKind: string | null;
+  rechargeValue: string | null;
 }
 
 let cached: AiConfig | null = null;
@@ -68,8 +70,8 @@ export function aiEnvConfig(): AiConfig {
     globalDailyLimit: num(process.env.AI_GLOBAL_DAILY_LIMIT, DEFAULTS.globalDailyLimit),
     maxPromptChars: num(process.env.AI_MAX_PROMPT_CHARS, DEFAULTS.maxPromptChars),
     maxReferenceBytes: num(process.env.AI_MAX_REFERENCE_MB, DEFAULTS.maxReferenceMb) * 1024 * 1024,
-    ticketMessageChars: num(process.env.AI_TICKET_MESSAGE_CHARS, DEFAULTS.ticketMessageChars),
-    ticketDailyMessages: num(process.env.AI_TICKET_DAILY_MESSAGES, DEFAULTS.ticketDailyMessages),
+    rechargeKind: process.env.AI_RECHARGE_CONTACT_KIND ?? DEFAULTS.rechargeKind,
+    rechargeValue: process.env.AI_RECHARGE_CONTACT_VALUE ?? DEFAULTS.rechargeValue,
   };
 }
 
@@ -94,6 +96,8 @@ export function aiConfig(): AiConfig {
     globalDailyLimit: override(overrides?.globalDailyLimit, env.globalDailyLimit),
     modelT2i: text(overrides?.modelT2i, env.modelT2i),
     modelI2i: text(overrides?.modelI2i, env.modelI2i),
+    rechargeKind: text(overrides?.rechargeKind, env.rechargeKind),
+    rechargeValue: text(overrides?.rechargeValue, env.rechargeValue),
   };
   return cached;
 }

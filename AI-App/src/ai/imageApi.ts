@@ -61,11 +61,16 @@ export interface AiQuota {
   reason: QuotaReason;
 }
 
+/** 后台配的联系渠道：kind 是下拉里的渠道名，value 是号码/账号，也是「复制」的内容。 */
+export type AiRechargeContact = { kind: string | null; value: string } | null;
+
 export interface AiServiceInfo {
   ready: boolean;
   provider: string;
   model: string;
   i2iModel: string;
+  /** null when no number is configured, which hides the 联系充值 entry. */
+  rechargeContact: AiRechargeContact;
   quota: AiQuota;
 }
 
@@ -180,11 +185,11 @@ export function describeAiError(e: unknown): { key: MessageKey; msg?: string } {
       case "NoDevice":
         return { key: "请先配对中国大陆版相框" };
       case "QuotaExhausted":
-        return { key: "AI 创意次数已用完，联系客服充值" };
+        return { key: "AI 创意次数已用完，联系充值" };
       case "DeviceBlocked":
-        return { key: "这台相框已停用，请联系客服" };
+        return { key: "这台相框已停用，请联系工作人员" };
       case "Unprovisioned":
-        return { key: "这台相框未登记，请联系客服" };
+        return { key: "这台相框未登记，请联系工作人员" };
       case "ServiceFull":
         return { key: "今天的服务额度已用尽，明天再试" };
       case "Throttling":

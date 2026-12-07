@@ -2,28 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { getApiBase, getDeviceId, isApiConfigured } from "../store/aiSettings";
 import { getCurrentSn, loadDevices } from "../store/devices";
-import { getLanguage } from "../i18n";
-import { AiError, apiClient, raiseHttpError } from "./imageApi";
 
 const K_ACTIVATED = "ai.activatedSns";
-const K_TICKET = "ai.supportTicket";
-const ACTIVATE_TIMEOUT = 15000;
-
-export interface SupportMessage {
-  id: number;
-  author: "USER" | "SUPPORT";
-  content: string;
-  createdAt: string;
-}
-
-export interface SupportThread {
-  id: number;
-  sn: string;
-  status: "OPEN" | "REPLIED" | "CLOSED";
-  token: string;
-  lastStaffReplyAt: string | null;
-  messages: SupportMessage[];
-}
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
   const raw = await AsyncStorage.getItem(key);
@@ -83,71 +63,4 @@ export async function retryPendingActivations(): Promise<void> {
     // One unreachable attempt is enough for this boot; the rest stay queued.
     break;
   }
-}
-
-async function storedTicket(): Promise<{ id: number; token: string } | null> {
-  return readJson<{ id: number; token: string } | null>(K_TICKET, null);
-}
-
-/** The serial is printed on the label, so the thread also needs the server-issued token. */
-async function rememberTicket(thread: SupportThread): Promise<void> {
-  await AsyncStorage.setItem(K_TICKET, JSON.stringify({ id: thread.id, token: thread.token }));
-}
-
-export async function openSupportThread(message: string): Promise<SupportThread> {
-  const sn = await getCurrentSn();
-  if (!sn) throw new AiError("NoDevice", "no paired frame");
-  try {
-    const { data } = await (await apiClient()).post<SupportThread>(
-      "/tickets",
-      { message, locale: getLanguage(), appVersion: Constants.expoConfig?.version ?? null },
-      { timeout: ACTIVATE_TIMEOUT },
-    );
-    await rememberTicket(data);
-    return data;
-  } catch (e) {
-    raiseHttpError(e);
-  }
-}
-
-export async function sendSupportMessage(
-  message: string,
-  threadStatus?: SupportThread["status"],
-): Promise<SupportThread> {
-  const stored = await storedTicket();
-  // Support can close a thread, and the server then refuses further messages on it.
-  // Opening a fresh one is the only way the customer is not stuck forever.
-  if (!stored || threadStatus === "CLOSED") return openSupportThread(message);
-  try {
-    const { data } = await (await apiClient()).post<SupportThread>(
-      `/tickets/${stored.id}/messages`,
-      { message },
-      { headers: { "X-Ticket-Token": stored.token }, timeout: ACTIVATE_TIMEOUT },
-    );
-    return data;
-  } catch (e) {
-    // A thread closed by support, or a token from an older install: start a fresh one.
-    if (e && typeof e === "object" && "code" in e && (e as { code?: string }).code === "NotFound") {
-      return openSupportThread(message);
-    }
-    raiseHttpError(e);
-  }
-}
-
-export async function fetchSupportThread(): Promise<SupportThread | null> {
-  const stored = await storedTicket();
-  if (!stored) return null;
-  try {
-    const { data } = await (await apiClient()).get<SupportThread>(`/tickets/${stored.id}`, {
-      headers: { "X-Ticket-Token": stored.token },
-      timeout: ACTIVATE_TIMEOUT,
-    });
-    return data;
-  } catch (e) {
-    raiseHttpError(e);
-  }
-}
-
-export function hasSupportThread(): Promise<boolean> {
-  return storedTicket().then((stored) => stored !== null);
 }

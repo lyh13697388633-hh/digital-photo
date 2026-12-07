@@ -6,7 +6,8 @@ interface SettingField {
   key: string;
   label: string;
   envVar: string;
-  type: "number" | "bool" | "text";
+  type: "number" | "bool" | "text" | "select";
+  options?: readonly string[];
   hint: string;
   envValue: string | number | boolean;
   savedValue: string | number | boolean | null;
@@ -28,7 +29,8 @@ function toText(value: string | number | boolean | null): string {
 
 function display(value: string | number | boolean): string {
   if (typeof value === "boolean") return value ? "开启" : "关闭";
-  return String(value);
+  const text = String(value);
+  return text.trim() ? text : "未配置";
 }
 
 export function AiSettingManager({ canUpdate }: { canUpdate: boolean }) {
@@ -180,7 +182,9 @@ export function AiSettingManager({ canUpdate }: { canUpdate: boolean }) {
                   <div className="mt-1 text-xs text-gray-400">{field.envVar}</div>
                 </td>
                 <td className="px-4 py-3 align-top">
-                  <span className="font-medium text-gray-900">{display(field.effectiveValue)}</span>
+                  <span className="whitespace-pre-line break-words font-medium text-gray-900">
+                    {display(field.effectiveValue)}
+                  </span>
                   <span
                     className={`ml-2 rounded-full px-2 py-0.5 text-xs ${
                       field.source === "db" ? "bg-blue-50 text-blue-700" : "bg-gray-100 text-gray-600"
@@ -189,7 +193,9 @@ export function AiSettingManager({ canUpdate }: { canUpdate: boolean }) {
                     {field.source === "db" ? "网页设定" : "跟随 .env"}
                   </span>
                 </td>
-                <td className="px-4 py-3 align-top text-gray-500">{display(field.envValue)}</td>
+                <td className="whitespace-pre-line break-words px-4 py-3 align-top text-gray-500">
+                  {display(field.envValue)}
+                </td>
                 <td className="px-4 py-3 align-top">
                   {field.type === "bool" ? (
                     <select
@@ -201,6 +207,20 @@ export function AiSettingManager({ canUpdate }: { canUpdate: boolean }) {
                       <option value="">跟随 .env</option>
                       <option value="true">开启</option>
                       <option value="false">关闭</option>
+                    </select>
+                  ) : field.type === "select" ? (
+                    <select
+                      value={form[field.key] ?? ""}
+                      disabled={!canUpdate}
+                      onChange={(e) => setForm((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                      className={inputClass}
+                    >
+                      <option value="">跟随 .env</option>
+                      {field.options?.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
                     </select>
                   ) : (
                     <input

@@ -2,6 +2,9 @@ import { z } from "zod";
 
 export const grantKindValues = ["FREE", "PAID"] as const;
 
+/** 充值联系方式的渠道，后台下拉与 App 前缀都以此为准。 */
+export const rechargeKindValues = ["微信", "QQ", "手机号", "企业微信", "其他"] as const;
+
 export const grantSchema = z.object({
   kind: z.enum(grantKindValues, { message: "额度类型不正确" }),
   amount: z.coerce
@@ -27,15 +30,6 @@ export const devicePatchSchema = z.object({
 export const deviceImportSchema = z.object({
   sns: z.array(z.string().trim()).min(1, "请至少粘贴一个序列号").max(5000, "单次最多导入 5000 个"),
   batchNo: z.string().trim().max(40).optional(),
-});
-
-export const ticketReplySchema = z.object({
-  content: z.string().trim().min(1, "请输入回复内容").max(2000, "回复最多 2000 字"),
-  grant: grantSchema.optional(),
-});
-
-export const ticketStatusSchema = z.object({
-  status: z.enum(["OPEN", "REPLIED", "CLOSED"], { message: "状态不正确" }),
 });
 
 /**
@@ -69,6 +63,9 @@ export const settingPatchSchema = z
     globalDailyLimit: followNumber(1, 1000000, "全站每日总量").optional(),
     modelT2i: followText(80, "模型名").optional(),
     modelI2i: followText(80, "模型名").optional(),
+    // 渠道只认下拉里那几个值，挡掉"微信号/微信/微信号"这类自由写法。
+    rechargeKind: followOr(z.enum(rechargeKindValues, { message: "联系方式取值不正确" })).optional(),
+    rechargeValue: followText(100, "号码/账号").optional(),
   })
   .refine((body) => Object.keys(body).length > 0, { message: "没有需要保存的参数" });
 

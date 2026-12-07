@@ -6,7 +6,7 @@
 
 ### 前置要求
 
-- Node.js 20+
+- Node.js 20.9+（Next 16 的硬性下限，`node -v` 低于这个装完也起不来）
 - MySQL 8.4+（本地或 Docker）
 - npm
 
@@ -19,20 +19,25 @@ cp .env.example .env
 docker compose up -d
 ```
 
-或手动创建数据库：
+或手动创建数据库（库名与 `.env.example`、`docker-compose.yml` 保持一致）：
 
 ```sql
-CREATE DATABASE ai_coding CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE digital_photo_frame CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
+
+中文写进表必须有 `utf8mb4`，用默认的 `latin1` 会在插入联系方式、备注时直接报错。
 
 ### 安装与启动
 
+本仓库是 App 与后台放在一起的 monorepo，后台在 `AI-Admin-System/` 子目录：
+
 ```bash
-git clone https://github.com/loveai-ailove/AI-Admin-System.git
-cd AI-Admin-System
+git clone https://github.com/lyh13697388633-hh/digital-photo.git
+cd digital-photo/AI-Admin-System
 cp .env.example .env
+# 先改 .env 再装依赖：postinstall 会跑 prisma generate，它要读 DATABASE_URL
 npm install
-npm run db:migrate
+npx prisma migrate deploy
 npm run dev
 ```
 
@@ -255,22 +260,45 @@ sudo chown -R $USER:$USER /opt/ai-coding
 复制 `.env.example` 为生产环境文件并修改：
 
 ```env
-DATABASE_URL="mysql://root:PASSWORD@127.0.0.1:3306/ai_coding?allowPublicKeyRetrieval=true"
+# 运行时真正读的是下面 5 个拆分变量（src/lib/prisma.ts），DATABASE_URL 只给 prisma CLI 用，两者必须一致
+DATABASE_URL="mysql://dpf:PASSWORD@127.0.0.1:3306/digital_photo_frame?allowPublicKeyRetrieval=true"
 DATABASE_HOST="127.0.0.1"
 DATABASE_PORT="3306"
-DATABASE_USER="root"
+DATABASE_USER="dpf"
 DATABASE_PASSWORD="PASSWORD"
-DATABASE_NAME="ai_coding"
+DATABASE_NAME="digital_photo_frame"
+
 NODE_ENV="production"
 PORT="3000"
+
+# ---- AI 创意中转：厂商 Key 只留在这台机器上，永不出现在安装包内 ----
+AI_PROVIDER="dashscope"
+DASHSCOPE_API_KEY="sk-replace-me"
+DASHSCOPE_HOST="https://dashscope.aliyuncs.com"
+AI_MODEL_T2I="qwen-image-2.1-turbo"
+AI_MODEL_I2I="qwen-image-2.1-turbo"
+AI_IMAGE_SIZE="1200*1600"
+AI_WATERMARK="false"
+AI_FREE_QUOTA="10"
+AI_REQUIRE_PROVISIONED="false"
+AI_IP_DAILY_LIMIT="30"
+AI_GLOBAL_DAILY_LIMIT="500"
+AI_MAX_PROMPT_CHARS="500"
+AI_MAX_REFERENCE_MB="10"
+# App 右上角「联系充值」：渠道只能是 微信 / QQ / 手机号 / 企业微信 / 其他，号码留空则整个入口隐藏
+AI_RECHARGE_CONTACT_KIND="微信"
+AI_RECHARGE_CONTACT_VALUE="your-wechat-id"
 ```
 
 说明：
 
-- `DATABASE_URL` 与拆分后的数据库配置应保持一致
+- 数据库连接有两套口径且必须一致：Prisma CLI（`migrate`、`generate`）读 `DATABASE_URL`，运行中的服务读 `DATABASE_HOST/PORT/USER/PASSWORD/NAME`。只改一边会出现"迁移跑在 A 库、界面查的是 B 库"
 - 如果数据库密码包含 `@`、`:`、`/` 等特殊字符，需要进行 URL 编码
 - 当前 Prisma Client 通过 `@prisma/adapter-mariadb` 连接数据库，建议保留 `allowPublicKeyRetrieval=true`
-- `PORT` 可按需调整，但需要与 Nginx 反向代理配置保持一致
+- `PORT` 可按需调整，但需要与 Nginx 反向代理配置保持一致。`next start` 默认就绑 `0.0.0.0`，不用额外加 `-H`
+- 和别的项目共用一台机器时 3000 往往已被占用，先 `ss -lntp | grep -E ':3000|:3100'` 挑一个空端口，`.env` 里的 `PORT` 与转发规则保持一致即可
+- `AI_*` 里除 Key 与域名外的 8 项，后台「AI 参数」页保存过的值优先于本文件；本文件只是那一项从没设过时的兜底
+- 业务空间 Key（`sk-ws-` 开头）必须把 `DASHSCOPE_HOST` 换成控制台给出的 `ws-xxx.cn-beijing.maas.aliyuncs.com` 域名，用默认域名会一直 401
 - 不要把生产 `.env` 提交到仓库
 
 ### 数据库准备
@@ -287,8 +315,13 @@ docker compose up -d
 #### 方式二：手动准备 MySQL 数据库
 
 ```sql
-CREATE DATABASE ai_coding CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE digital_photo_frame CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'dpf'@'localhost' IDENTIFIED BY 'PASSWORD';
+GRANT ALL PRIVILEGES ON digital_photo_frame.* TO 'dpf'@'localhost';
+FLUSH PRIVILEGES;
 ```
+
+服务器上已经有别的项目在跑同一个 MySQL 时，用上面这种"独立库 + 独立账号"的方式，不要共用 root：库混在一起之后备份和权限都分不开。
 
 如果使用 Docker 运行 MySQL：
 
@@ -304,13 +337,14 @@ docker run -d \
 
 ```bash
 cd /opt/ai-coding/app
-git clone https://github.com/loveai-ailove/AI-Admin-System.git .
-cp .env.example .env
-# 编辑 .env 为生产配置
+git clone https://github.com/lyh13697388633-hh/digital-photo.git .
+cp AI-Admin-System/.env.example AI-Admin-System/.env
+# 先把 AI-Admin-System/.env 改成生产配置，再装依赖
 
-npm install
-npm run db:generate
-npm run db:migrate
+cd AI-Admin-System
+npm install                # postinstall 会跑 prisma generate，此时 .env 必须已就位
+npx prisma migrate status  # 先看这台库缺哪几个迁移
+npx prisma migrate deploy  # 生产用 deploy；npm run db:migrate 是 migrate dev，会要交互、还可能顺手新建迁移
 npm run build
 sudo chown -R ai-coding:ai-coding /opt/ai-coding
 ```
@@ -321,10 +355,18 @@ sudo chown -R ai-coding:ai-coding /opt/ai-coding
 NODE_ENV=production npm start
 ```
 
-看到服务正常监听后，访问：
+看到服务正常监听后，另开一个窗口按下面顺序确认（端口用 `.env` 里的 `PORT`）：
 
-- 本机验证：`http://127.0.0.1:3000`
-- 外网访问：先通过 Nginx 暴露域名或端口
+```bash
+PORT=3100   # 换成 .env 里实际写的值
+ss -lntp | grep ":$PORT"                                          # 应绑在 0.0.0.0，不是 127.0.0.1
+curl -si "http://127.0.0.1:$PORT/api/ai/v1/config" | head -3      # 不带 SN：应回 4xx JSON，说明路由活着
+curl -s  -H "X-Device-Sn: TESTSN" "http://127.0.0.1:$PORT/api/ai/v1/config"
+```
+
+- 本机验证：`http://127.0.0.1:<PORT>`
+- 局域网验证：`http://<服务器内网IP>:<PORT>` —— 这一条不通就是服务器自己的防火墙（`ufw status`），跟公网映射无关
+- 外网访问：先通过 Nginx 暴露域名或端口；走路由器端口转发时，公网端口和内网 `PORT` 不必相同，但要在转发规则里写清
 
 ### 回滚建议
 
@@ -360,19 +402,20 @@ NODE_ENV=production npm start
 - 确认服务器防火墙仅放行业务需要的端口
 - 确认日志与数据库磁盘容量有监控
 - 确认 `admin_session` 在 HTTPS 场景下通过安全代理访问
+- 只能用纯 http 上线时，先实测一次后台登录：`NODE_ENV=production` 下会话 cookie 带 `Secure`（`src/lib/auth/session.ts`），浏览器不会在 http 上回传它，表现是"登录成功、下一秒又弹回登录页"。出路是上 HTTPS 或走内网/SSH 隧道，不要为了绕开它把 `NODE_ENV` 改成 development
+- 确认 App 侧地址已按发布口径配好：`AI-App/app.json` 的 `expo.extra.apiBaseUrl` 是打包时烧进去的，正式包必须填；iPhone 的 ATS 目前只放开局域网，公网地址不给 https 就会被拦
+- 「联系充值」的渠道与号码要从后台 AI 参数页保存，不要裸 SQL 改 `ai_setting`：配置在进程内有缓存，只有面板保存或重启服务才会刷新
 
 ## 本地开发
 
 如果你的目标是参与日常开发，推荐先完成下面这套最小启动流程：
 
 ```bash
-git clone https://github.com/loveai-ailove/AI-Admin-System.git
-cd AI-Admin-System
+git clone https://github.com/lyh13697388633-hh/digital-photo.git
+cd digital-photo/AI-Admin-System
 cp .env.example .env
 # 按实际环境修改数据库连接信息
 npm install
-npm run db:generate
-npm run db:migrate
 npm run dev
 ```
 

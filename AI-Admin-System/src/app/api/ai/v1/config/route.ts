@@ -24,6 +24,10 @@ export async function GET(request: Request) {
       provider: provider?.id ?? cfg.provider,
       model: provider?.models.t2i ?? cfg.modelT2i,
       i2iModel: provider?.models.i2i ?? cfg.modelI2i,
+      // 号码是入口的开关：没号码就没有任何可联系的东西，渠道单独配一半也没意义。
+      rechargeContact: cfg.rechargeValue.trim()
+        ? { kind: cfg.rechargeKind.trim() || null, value: cfg.rechargeValue.trim() }
+        : null,
       quota,
     });
   } catch (error) {

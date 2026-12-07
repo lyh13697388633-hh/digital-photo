@@ -10,18 +10,28 @@ import {
 } from "react-native";
 import { Button, Dialog, Portal, Text } from "react-native-paper";
 import { Ionicons } from "@expo/vector-icons";
+import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../../src/i18n";
+import type { MessageKey } from "../../src/i18n/zh";
 import { ImeTextInput } from "../../src/components/ImeTextInput";
 import { palette } from "../../src/theme";
-import { describeAiError, fetchServiceInfo, type AiQuota } from "../../src/ai/imageApi";
+import { describeAiError, fetchServiceInfo, type AiQuota, type AiRechargeContact } from "../../src/ai/imageApi";
 import { grantAiConsent, hasAiConsent } from "../../src/store/aiSettings";
 import { useAiWorks } from "../../src/store/aiWorks";
 import { STAGE_KEYS, useGeneration } from "../../src/ai/useGeneration";
 
 const STYLES = ["真实摄影", "温馨插画", "水彩"] as const;
+
+/** 后台下拉里的渠道名 → 界面文案；「其他」和没见过的值一律不加前缀。 */
+const KIND_LABELS: Record<string, MessageKey> = {
+  微信: "微信",
+  QQ: "QQ",
+  手机号: "手机号",
+  企业微信: "企业微信",
+};
 
 const CARD_BG = "#FBF8F2";
 const CARD_BORDER = "#EFE8DC";
@@ -40,6 +50,9 @@ export default function AiCreative() {
   const [refUri, setRefUri] = useState<string | null>(null);
   const [inputHint, setInputHint] = useState(false);
   const [serviceQuota, setServiceQuota] = useState<AiQuota | null>(null);
+  const [contact, setContact] = useState<AiRechargeContact>(null);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
@@ -50,6 +63,7 @@ export default function AiCreative() {
     try {
       const info = await fetchServiceInfo();
       setServiceQuota(info.quota);
+      setContact(info.rechargeContact);
     } catch (e) {
       // A failed pull must not leave the previous number looking freshly-read.
       const described = describeAiError(e);
@@ -67,7 +81,12 @@ export default function AiCreative() {
   const quota = lastQuota ?? serviceQuota;
   const configError = error?.key === "AI 服务未就绪，请联系开发者";
   const needPairing = error?.key === "请先配对中国大陆版相框";
-  const needRecharge = error?.key === "AI 创意次数已用完，联系客服充值";
+  const needRecharge = error?.key === "AI 创意次数已用完，联系充值";
+  // 停用与未登记都是人工才能解的事，和充值共用同一个联系方式入口。
+  const needStaff =
+    error?.key === "这台相框已停用，请联系工作人员" || error?.key === "这台相框未登记，请联系工作人员";
+  const kindKey = contact?.kind ? KIND_LABELS[contact.kind] : undefined;
+  const contactLine = contact ? (kindKey ? `${t(kindKey)}：${contact.value}` : contact.value) : "";
 
   const pickReference = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -102,6 +121,17 @@ export default function AiCreative() {
     await submit();
   };
 
+  const copyContact = async () => {
+    if (!contact) return;
+    await Clipboard.setStringAsync(contact.value);
+    setCopied(true);
+  };
+
+  const closeContact = () => {
+    setContactOpen(false);
+    setCopied(false);
+  };
+
   return (
     <ScrollView
       style={styles.container}
@@ -120,8 +150,22 @@ export default function AiCreative() {
         />
       }
     >
-      <Text style={styles.title}>{t("AI 创意")}</Text>
-      <Text style={styles.subtitle}>{t("用一句话，生成新的画面")}</Text>
+      <View style={styles.headRow}>
+        <View style={styles.headText}>
+          <Text style={styles.title}>{t("AI 创意")}</Text>
+          <Text style={styles.subtitle}>{t("用一句话，生成新的画面")}</Text>
+        </View>
+        {contact ? (
+          <Pressable
+            style={({ pressed }) => [styles.contactBtn, pressed && styles.contactBtnPressed]}
+            onPress={() => setContactOpen(true)}
+            hitSlop={6}
+          >
+            <Ionicons name="cash-outline" size={15} color={palette.accent} />
+            <Text style={styles.contactBtnText}>{t("联系充值")}</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       <View style={styles.card}>
         <ImeTextInput
@@ -204,9 +248,9 @@ export default function AiCreative() {
                 })}
           </Text>
         ) : null}
-        {quota && quota.reason === "EXHAUSTED" ? (
-          <Pressable style={styles.supportLink} onPress={() => router.push("/ai-support")}>
-            <Text style={styles.supportText}>{t("联系客服充值")}</Text>
+        {quota && quota.reason === "EXHAUSTED" && contact ? (
+          <Pressable style={styles.supportLink} onPress={() => setContactOpen(true)}>
+            <Text style={styles.supportText}>{t("联系充值")}</Text>
           </Pressable>
         ) : null}
         {refreshError ? (
@@ -245,7 +289,7 @@ export default function AiCreative() {
               {t("生成图片时，你填写的描述与所选参考图会发送到我们的服务器，并交给大模型服务商用于出图。成图先保存在本机，只有你主动保存才会写入相框。")}
             </Text>
             <Text style={[styles.dialogText, styles.dialogGap]}>
-              {t("不得用于生成违法违规或侵犯他人权益的内容。每台相框赠送 {n} 次，用完可联系客服充值。", {
+              {t("不得用于生成违法违规或侵犯他人权益的内容。每台相框赠送 {n} 次，用完可联系充值。", {
                 n: quota?.limit ?? 10,
               })}
             </Text>
@@ -287,17 +331,30 @@ export default function AiCreative() {
                 {t("去配对")}
               </Button>
             ) : null}
-            {needRecharge ? (
+            {(needRecharge || needStaff) && contact ? (
               <Button
                 textColor={palette.accent}
                 onPress={() => {
                   clearError();
-                  router.push("/ai-support");
+                  setContactOpen(true);
                 }}
               >
-                {t("联系客服充值")}
+                {t("联系充值")}
               </Button>
             ) : null}
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog visible={contactOpen} onDismiss={closeContact}>
+          <Dialog.Title>{t("联系充值")}</Dialog.Title>
+          <Dialog.Content>
+            <Text style={styles.dialogText}>{contactLine}</Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={closeContact}>{t("关闭")}</Button>
+            <Button textColor={palette.accent} onPress={copyContact}>
+              {copied ? t("已复制") : t("复制")}
+            </Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -309,6 +366,23 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.background },
   title: { color: palette.text, fontSize: 34, fontWeight: "800" },
   subtitle: { color: palette.textSecondary, fontSize: 15, marginTop: 6, marginBottom: 20 },
+  headRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
+  headText: { flexShrink: 1 },
+  contactBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    marginTop: 6,
+    marginLeft: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: palette.accentSoft,
+    borderWidth: 1,
+    borderColor: "#EBD2BE",
+  },
+  contactBtnPressed: { backgroundColor: "#EFD8C6" },
+  contactBtnText: { color: palette.accent, fontSize: 13, fontWeight: "600", marginLeft: 5 },
   card: {
     backgroundColor: CARD_BG,
     borderWidth: 1,

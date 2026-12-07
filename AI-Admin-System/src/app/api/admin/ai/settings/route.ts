@@ -14,6 +14,8 @@ const LABELS: Record<string, string> = {
   globalDailyLimit: "全站每日总量",
   modelT2i: "文生图模型",
   modelI2i: "图生图模型",
+  rechargeKind: "充值联系方式",
+  rechargeValue: "充值号码/账号",
 };
 
 /**

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { rechargeKindValues as RECHARGE_KINDS } from "@/lib/validators/ai";
 import { aiConfig, aiEnvConfig, applyAiSettings, type AiSettingOverrides } from "./config";
 
 let loaded = false;
@@ -46,11 +47,27 @@ const FIELDS = [
     type: "text",
     hint: "厂商不一定两个模型都支持，先用一张参考图验一次再发布。",
   },
+  {
+    key: "rechargeKind",
+    label: "充值联系方式",
+    envVar: "AI_RECHARGE_CONTACT_KIND",
+    type: "select",
+    options: RECHARGE_KINDS,
+    hint: "App 里显示成「微信：号码」这样一行。选「其他」时只显示号码本身，不加前缀。",
+  },
+  {
+    key: "rechargeValue",
+    label: "充值号码 / 账号",
+    envVar: "AI_RECHARGE_CONTACT_VALUE",
+    type: "text",
+    hint: "这一项留空，App 就隐藏「联系充值」入口。弹窗里的「复制」复制的就是这里的内容。",
+  },
 ] as const satisfies readonly {
   key: keyof AiSettingOverrides;
   label: string;
   envVar: string;
-  type: "number" | "bool" | "text";
+  type: "number" | "bool" | "text" | "select";
+  options?: readonly string[];
   hint: string;
 }[];
 
@@ -60,7 +77,8 @@ export interface AiSettingField {
   key: AiSettingKey;
   label: string;
   envVar: string;
-  type: "number" | "bool" | "text";
+  type: "number" | "bool" | "text" | "select";
+  options?: readonly string[];
   hint: string;
   /** What .env resolves to for this process; a saved value shadows it. */
   envValue: string | number | boolean;
@@ -78,6 +96,8 @@ function toOverrides(row: AiSettingOverrides | null): AiSettingOverrides {
     globalDailyLimit: row?.globalDailyLimit ?? null,
     modelT2i: row?.modelT2i ?? null,
     modelI2i: row?.modelI2i ?? null,
+    rechargeKind: row?.rechargeKind ?? null,
+    rechargeValue: row?.rechargeValue ?? null,
   };
 }
 
@@ -116,12 +136,16 @@ export async function describeAiSettings(): Promise<{ fields: AiSettingField[]; 
     loaded,
     fields: FIELDS.map((field) => {
       const saved = overrides[field.key];
+      // A blank free-text setting is the same as "never set it": the .env fallback still applies.
+      const blankText =
+        (field.type === "text" || field.type === "select") &&
+        !String(saved ?? "").trim();
       return {
         ...field,
         envValue: env[field.key] as string | number | boolean,
         savedValue: saved,
         effectiveValue: live[field.key] as string | number | boolean,
-        source: saved === null || (field.type === "text" && !String(saved).trim()) ? "env" : "db",
+        source: saved === null || blankText ? "env" : "db",
       };
     }),
   };

@@ -14,7 +14,7 @@ function isDuplicateKey(error: unknown): boolean {
 }
 
 /**
- * Registration on sight: a frame that pairs, calls AI, or opens a ticket ends up in the
+ * Registration on sight: a frame that pairs or calls AI ends up in the
  * ledger even if the shipped list never heard of it, so a missed factory import cannot
  * lock a paying customer out. Writes are read-then-write because pairing is rare and
  * conditional updates would need raw SQL for every column.

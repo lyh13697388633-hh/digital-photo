@@ -255,17 +255,6 @@ enum AiCreditKind {
   PAID
 }
 
-enum AiTicketStatus {
-  OPEN
-  REPLIED
-  CLOSED
-}
-
-enum AiMessageAuthor {
-  USER
-  SUPPORT
-}
-
 /// One frame, keyed by the serial number the firmware reports at /deviceInfo.
 /// The allowance lives here rather than in a count of ai_generation rows so a
 /// support grant can exist before the device has generated anything.
@@ -317,46 +306,6 @@ model AiCreditGrant {
   @@map("ai_credit_grant")
 }
 
-/// One support thread per frame; the App polls, so no push channel is needed.
-/// Deliberately unlinked by foreign key: a ticket must survive a deleted device row.
-model AiTicket {
-  id               Int               @id @default(autoincrement())
-  sn               String            @db.VarChar(64)
-  deviceId         String            @map("device_id") @db.VarChar(64)
-  /// Server-issued capability: a serial number is printed on the label, so it cannot
-  /// be the only proof that this install owns the thread.
-  token            String            @unique @db.VarChar(64)
-  status           AiTicketStatus    @default(OPEN)
-  locale           String?           @db.VarChar(10)
-  appVersion       String?           @map("app_version") @db.VarChar(30)
-  ip               String?           @db.VarChar(50)
-  lastMessageAt    DateTime          @default(now()) @map("last_message_at")
-  /// The App compares this with its local read marker to show "客服已回复".
-  lastStaffReplyAt DateTime?         @map("last_staff_reply_at")
-  closedAt         DateTime?         @map("closed_at")
-  createdAt        DateTime          @default(now()) @map("created_at")
-  messages         AiTicketMessage[]
-
-  @@index([status, lastMessageAt])
-  @@index([sn, createdAt])
-  @@map("ai_ticket")
-}
-
-model AiTicketMessage {
-  id        Int             @id @default(autoincrement())
-  ticketId  Int             @map("ticket_id")
-  author    AiMessageAuthor
-  authorId  Int?            @map("author_id")
-  content   String          @db.Text
-  /// Set when this reply is the one that carried a credit grant.
-  grantId   Int?            @map("grant_id")
-  createdAt DateTime        @default(now()) @map("created_at")
-  ticket    AiTicket        @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-
-  @@index([ticketId, createdAt])
-  @@map("ai_ticket_message")
-}
-
 /// Single row (id = 1). Every column is nullable and NULL means "follow .env", the same
 /// contract ai_device.free_total already uses — so raising a default on the server still
 /// works for anything the panel never touched.
@@ -368,6 +317,10 @@ model AiSetting {
   globalDailyLimit   Int?     @map("global_daily_limit")
   modelT2i           String?  @map("model_t2i") @db.VarChar(80)
   modelI2i           String?  @map("model_i2i") @db.VarChar(80)
+  /// 充值联系方式：kind 是下拉里的固定渠道，value 是具体号码/账号。
+  /// 两者都空 = App 隐藏「联系充值」入口。
+  rechargeKind       String?  @map("recharge_contact_kind") @db.VarChar(20)
+  rechargeValue      String?  @map("recharge_contact_value") @db.VarChar(100)
   /// Who last changed it and when: the panel moves the allowance for every frame at once,
   /// so a disputed batch of complaints has to be traceable to one person.
   updatedBy          String?  @map("updated_by") @db.VarChar(64)
