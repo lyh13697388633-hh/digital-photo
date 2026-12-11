@@ -10,7 +10,7 @@
 import axios from "axios";
 import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import { bleClient, isConnectableBleId } from "../ble/client";
+import { bleClient, isConnectableBleId, isTerminalWakeFailure } from "../ble/client";
 import type { CancelToken, WakePhase } from "../ble/client";
 import type { GreetPayload } from "../ble/constants";
 import { DeviceApi, pickIp } from "../device/api";
@@ -357,6 +357,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       let lastGreet: GreetPayload | null = null;
       let wakeFailure: string | null = null;
       let wakeError: string | null = null;
+      let wakeTerminal = false;
 
       if (canWake) {
         void bleClient
@@ -382,7 +383,10 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
                 });
               }
             }
-            if (outcome.failure) wakeFailure = outcome.failure.result;
+            if (outcome.failure) {
+              wakeFailure = outcome.failure.result;
+              wakeTerminal = isTerminalWakeFailure(outcome.failure);
+            }
           })
           .catch((e) => {
             wakeError = (e as Error).message;
@@ -393,7 +397,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
 
       const recoveryWindow = canWake ? RECOVERY_BUDGET : BLELESS_RETRY_WINDOW;
       const deadline = Date.now() + recoveryWindow;
-      while (Date.now() < deadline && !token.cancelled) {
+      while (Date.now() < deadline && !token.cancelled && !wakeTerminal) {
         if ((await probe(targetIp)) && (await connectViaIp(record, targetIp))) {
           // Online: stop the BLE loop before it can wake (reboot) the frame again.
           token.cancelled = true;

@@ -63,7 +63,13 @@ export interface CancelToken {
 /** User-visible stage of a wake, reported to the provider for the status line. */
 export type WakePhase = "connecting" | "rebooting" | "waiting-network";
 
-const WIFI_FAILURE_RESULTS = new Set(["wifi_timeout", "wifi_auth_failed"]);
+/** `wifi_no_ap` means the saved SSID is not even in range: waiting longer cannot produce a greet. */
+const WIFI_TERMINAL_RESULTS = new Set(["wifi_no_ap"]);
+const WIFI_FAILURE_RESULTS = new Set(["wifi_timeout", "wifi_auth_failed", ...WIFI_TERMINAL_RESULTS]);
+
+export function isTerminalWakeFailure(failure: WakeFailure | null): boolean {
+  return !!failure && WIFI_TERMINAL_RESULTS.has(failure.result);
+}
 
 /**
  * Android/iOS expose manufacturer data with different offsets for the
@@ -487,6 +493,7 @@ class FrameBleClient {
         );
         if (outcome.greet) return outcome;
         if (outcome.failure) lastFailure = outcome.failure;
+        if (isTerminalWakeFailure(outcome.failure)) return outcome;
         // No greet yet: the frame is mid-reboot. Reconnect and keep listening.
       } catch (e) {
         lastError = e;
@@ -568,8 +575,13 @@ function readWakeSignal(
         return;
       }
       if (isCmdReply(n) && WIFI_FAILURE_RESULTS.has(n.result)) {
-        console.warn(`[ble] ← ${n.msg} result=${n.result}（相框自连结果，继续等 greet）`);
         failure = { msg: n.msg, result: n.result };
+        if (isTerminalWakeFailure(failure)) {
+          console.warn(`[ble] ← ${n.msg} result=${n.result}（相框找不到已保存的 Wi-Fi，不再等 greet）`);
+          finish({ greet: null, failure });
+          return;
+        }
+        console.warn(`[ble] ← ${n.msg} result=${n.result}（相框自连结果，继续等 greet）`);
         return;
       }
       if ((n as { msg?: string }).msg === "System booted") {
