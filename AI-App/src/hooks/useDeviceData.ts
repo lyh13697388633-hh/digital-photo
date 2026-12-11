@@ -2,6 +2,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import type { AxiosError } from "axios";
 import { AI_ALBUM_DIR, isFitCacheGallery, pickIp, type DeviceApi } from "../device/api";
+import { AI_FEATURE_ENABLED } from "../featureFlags";
 import { imageGateBusy, subscribeImageGate } from "../device/imageGate";
 import { DeviceInfo, GalleryImage } from "../device/types";
 import { useDevices } from "../providers/DeviceProvider";
@@ -114,7 +115,8 @@ export function useAlbums() {
   return useQuery({
     queryKey: ["albums", current?.sn],
     queryFn: async (): Promise<AlbumSummary[]> => {
-      const dirs = await api!.galleryList();
+      const listed = await api!.galleryList();
+      const dirs = AI_FEATURE_ENABLED ? listed : listed.filter((d) => d !== AI_ALBUM_DIR);
       // The frame serves one request at a time; a burst of parallel album reads
       // queues up behind itself and starves deviceInfo. Two workers max.
       const results: AlbumSummary[] = [];

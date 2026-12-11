@@ -330,6 +330,7 @@ export const en: Record<MessageKey, string> = {
   "恢复默认地址": "Restore default address",
   "AI 创意按相框序列号计费，每台相框赠送 {n} 次，用完可联系充值。描述与参考图会发送到我们的服务器用于出图。": "AI Creative is billed per frame serial number: every frame gets {n} free generations, and support can add more once you reach out. Your description and reference image are sent to our server for generation.",
   "本 App 通过局域网管理你的相框，照片与设备信息保存在相框与本机；使用 AI 创意时，你填写的描述与所选参考图会发送到我们的服务器用于生成图片。": "This app manages your frame over the local network; photos and device data stay on the frame and this phone. When you use AI Studio, the description and reference photo you pick are sent to our server to generate the image.",
+  "本 App 通过局域网管理你的相框，照片与设备信息保存在相框与本机。": "This app manages your frame over the local network; photos and device data stay on the frame and this phone.",
   "剩余 {n} 次（免费 {free} + 充值 {paid}）": "{n} left ({free} free + {paid} added)",
   "配对相框后即可使用 AI 创意": "Pair your frame to unlock AI Creative",
   "AI 创作须知": "AI creation notice",

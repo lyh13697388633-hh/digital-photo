@@ -7,9 +7,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../../src/i18n";
 import type { MessageKey } from "../../src/i18n/zh";
 import { palette } from "../../src/theme";
+import { AI_FEATURE_ENABLED } from "../../src/featureFlags";
 
 /** 深咖啡色：选中胶囊底色，比主色更沉稳 */
 const ACTIVE_BG = palette.primary;
+
+const HIDDEN_TABS = AI_FEATURE_ENABLED ? [] : ["ai"];
 
 const TAB_TITLES: Record<string, MessageKey> = {
   index: "首页",
@@ -99,6 +102,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 8) }]} pointerEvents="box-none">
       <View style={styles.bar}>
         {state.routes.map((route, index) => {
+          if (HIDDEN_TABS.includes(route.name)) return null;
           const focused = state.index === index;
           const label = t(TAB_TITLES[route.name] ?? "首页");
 
@@ -133,7 +137,7 @@ export default function TabLayout() {
       tabBar={(props) => <TabBar {...props} />}
     >
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="ai" />
+      <Tabs.Screen name="ai" options={{ href: AI_FEATURE_ENABLED ? undefined : null }} />
       <Tabs.Screen name="profile" />
     </Tabs>
   );
@@ -149,6 +153,8 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: "row",
+    justifyContent: "center",
+    gap: 12,
     height: 64,
     borderRadius: 32,
     backgroundColor: "#FBF9F5",
@@ -161,7 +167,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 5 },
   },
-  item: { flex: 1, alignItems: "center", justifyContent: "center" },
+  item: { flex: 1, maxWidth: 116, alignItems: "center", justifyContent: "center" },
   itemPressed: { opacity: 0.65 },
   inner: { alignItems: "center", justifyContent: "center", maxWidth: "100%" },
   inactiveTab: {

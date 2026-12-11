@@ -16,7 +16,7 @@ digital-photo-frame/
 │   │   ├── index.tsx         # 入口：有设备 → 首页 Tab，无设备 → 添加设备
 │   │   ├── onboarding.tsx    # 添加设备（扫码配对置灰 / 搜索周边设备）
 │   │   ├── scan.tsx          # BLE 扫描 → 连接 → 唤醒 → Wi-Fi 配网
-│   │   ├── (tabs)/           # 底部 Tab：首页 / AI 创意 / 我的
+│   │   ├── (tabs)/           # 底部 Tab：首页 / 我的（AI 创意入口已隐藏，页面保留）
 │   │   ├── album/[name].tsx  # 相册详情（网格 / 多选删除 / 添加图片 / 轮播入口）
 │   │   ├── albums.tsx        # 相册管理（新建 / 删除 / 本机中文重命名）
 │   │   ├── slideshow.tsx     # 轮播设置（间隔 / 顺序 / 照片子集 / 开始停止）
@@ -26,6 +26,7 @@ digital-photo-frame/
 │   │   ├── ble/              # BLE 协议层（扫描过滤 / MTU / 唤醒 / 分帧 / 拼包）
 │   │   ├── device/           # 设备 HTTP 客户端与接口封装（含固件兼容处理）
 │   │   ├── store/            # AsyncStorage 设备注册表 / 相册中文名映射
+│   │   ├── featureFlags.ts   # AI_FEATURE_ENABLED：AI 创意对用户是否可见的唯一开关
 │   │   ├── providers/        # AppProvider（Query+Paper）/ DeviceProvider（当前设备）
 │   │   ├── hooks/            # useDeviceData / useNetworkStatus
 │   │   ├── components/       # ScreenHeader / DeviceImage / WifiConfigDialog
@@ -291,7 +292,7 @@ prebuild 会重置 wrapper 镜像配置；运行 `scripts/dev-android.sh` 会自
 |------|------|
 | iOS 支持 | 需 macOS + Xcode 本地构建，或 EAS Build（Apple Developer 账号）；需补「本地网络」授权引导 |
 | 扫码配对 | 等设备方给出二维码 payload（SN / 绑定密钥 / 版本）后启用，当前按钮置灰 |
-| AI 创意 | 界面已就绪；生成需自建云端异步任务服务（可落在 `AI-Admin-System`），生成结果经 `uploadMulti` 入相册 |
+| AI 创意 | 页面与接口已就绪但暂不对用户开放（`src/featureFlags.ts` 的 `AI_FEATURE_ENABLED = false`：隐藏底部 Tab、相框 `ai` 相册、隐私政策里的 AI 条款）；生成需自建云端异步任务服务（可落在 `AI-Admin-System`），生成结果经 `uploadMulti` 入相册 |
 | 热点模式 | `changeMode`（固件 ≥ 1.7.2）用于离线赠礼场景，待产品流程确定后接入 |
 
 ### AI-Admin-System（本期不启用）

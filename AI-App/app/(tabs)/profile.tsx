@@ -12,10 +12,16 @@ import { useDevices } from "../../src/providers/DeviceProvider";
 import { useI18n } from "../../src/i18n";
 import { LANGUAGES } from "../../src/utils/constants";
 import { palette } from "../../src/theme";
+import { AI_FEATURE_ENABLED } from "../../src/featureFlags";
 
 const CARD_BG = "#FAF5ED";
 const CARD_BORDER = "#EDE2D3";
 const VALUE_COLOR = "#6B7280";
+
+const PRIVACY_LOCAL =
+  "本 App 通过局域网管理你的相框，照片与设备信息保存在相框与本机。";
+const PRIVACY_AI =
+  "本 App 通过局域网管理你的相框，照片与设备信息保存在相框与本机；使用 AI 创意时，你填写的描述与所选参考图会发送到我们的服务器用于生成图片。";
 
 function Row({
   icon,
@@ -185,7 +191,7 @@ export default function Profile() {
           <Dialog.Title>{t("隐私保护政策")}</Dialog.Title>
           <Dialog.Content>
             <Text>
-              {t("本 App 通过局域网管理你的相框，照片与设备信息保存在相框与本机；使用 AI 创意时，你填写的描述与所选参考图会发送到我们的服务器用于生成图片。")}
+              {t(AI_FEATURE_ENABLED ? PRIVACY_AI : PRIVACY_LOCAL)}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
