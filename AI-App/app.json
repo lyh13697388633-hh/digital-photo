@@ -10,7 +10,7 @@
     "scheme": "ai-app",
     "owner": "lyyyhh17",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.aiadmin.app",
       "infoPlist": {
         "NSBluetoothAlwaysUsageDescription": "用于搜索并连接电子相框，完成配网与控制",

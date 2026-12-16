@@ -915,7 +915,7 @@ export default function Scan() {
       : adapter === "unauthorized"
         ? {
             icon: "settings-outline",
-            text: t("系统拒绝了蓝牙权限，请在「设置 → 应用 → digital-photo-frame → 权限」中允许"),
+            text: t("系统拒绝了蓝牙权限，请在「设置 → 应用 → 翻忆 → 权限」中允许"),
             action: null,
           }
         : adapter === "off"

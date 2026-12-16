@@ -94,7 +94,7 @@ export default function Home() {
       : connectionIssue === "bluetooth-unsupported"
         ? t("这台手机不支持蓝牙低功耗，无法用蓝牙配对相框")
         : connectionIssue === "bluetooth-denied"
-          ? t("系统拒绝了蓝牙权限，请在「设置 → 应用 → digital-photo-frame → 权限」中允许")
+          ? t("系统拒绝了蓝牙权限，请在「设置 → 应用 → 翻忆 → 权限」中允许")
           : connectionIssue === "frame-not-found"
             ? t("找不到相框，请确认相框已开机并靠近手机")
             : connectionIssue === "wifi-failed"

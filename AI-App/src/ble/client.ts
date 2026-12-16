@@ -480,14 +480,18 @@ class FrameBleClient {
         const window = Math.max(3000, Math.min(GREET_TIMEOUT, deadline - Date.now()));
         const outcome = await readWakeSignal(
           channel,
-          wakeSent
-            ? null
-            : async () => {
-                if (token?.cancelled) throw new Error("唤醒已取消");
-                await channel.wake();
-                wakeSent = true;
-                await channel.send({ cmd: "getInfo" });
-              },
+          async () => {
+            if (token?.cancelled) throw new Error("唤醒已取消");
+            // wake() reboots the frame, so it is only ever sent on the first
+            // connection. A reconnect asks again instead of only listening: the
+            // greet the frame pushes on connect can land before FFF1 is armed,
+            // and without it the record keeps its stale IP forever.
+            if (!wakeSent) {
+              await channel.wake();
+              wakeSent = true;
+            }
+            await channel.send({ cmd: "getInfo" });
+          },
           window,
           token,
         );
