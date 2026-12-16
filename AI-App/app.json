@@ -46,6 +46,14 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6F2EC",
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 240
+        }
+      ],
       "expo-dev-client",
       [
         "react-native-ble-plx",
