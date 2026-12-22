@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>技术支持 · 翻忆</title>
+<meta name="description" content="翻忆 App 技术支持：配对、配网、唤醒、上传照片的常见问题与联系方式。">
+<style>
+:root{
+  --bg:#F6F2EC; --card:#FAF5ED; --line:#EDE2D3; --ink:#2C2620;
+  --brand:#4A3628; --soft:#ECE4D9; --note:#6B7280;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:780px;margin:0 auto;padding:0 20px 80px}
+header.top{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:22px 0 18px;border-bottom:1px solid var(--line);margin-bottom:34px;
+}
+.brand{font-weight:700;color:var(--brand);letter-spacing:.04em;font-size:17px}
+.langs{font-size:14px}
+.langs a{color:var(--brand);text-decoration:none;border-bottom:1px solid var(--soft)}
+.langs a:hover{border-bottom-color:var(--brand)}
+h1{font-size:29px;line-height:1.35;margin:0 0 10px;color:var(--brand);letter-spacing:.01em}
+.meta{font-size:14px;color:var(--note);margin-bottom:26px}
+.lede{
+  background:var(--card);border:1px solid var(--line);border-left:3px solid var(--brand);
+  border-radius:10px;padding:20px 22px;margin:0 0 34px;
+}
+.lede p{margin:0}
+h2{font-size:19px;color:var(--brand);margin:44px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;margin:0 0 8px;color:var(--brand)}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 16px;padding-left:1.45em}
+li{margin:0 0 7px}
+a{color:var(--brand)}
+code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;
+  background:var(--soft);padding:2px 6px;border-radius:4px;color:var(--brand);
+}
+.steps{display:grid;gap:12px;margin:0 0 8px;padding:0;list-style:none}
+.steps li{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 18px 15px 54px;position:relative}
+.steps li::before{
+  content:attr(data-n);position:absolute;left:16px;top:15px;
+  width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;
+  font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;
+}
+.steps b{display:block;margin-bottom:3px;color:var(--brand)}
+details{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:0;margin:0 0 10px;
+}
+details[open]{border-left:3px solid var(--brand)}
+summary{
+  cursor:pointer;padding:15px 18px;font-weight:600;color:var(--brand);
+  list-style:none;display:flex;gap:12px;align-items:baseline;
+}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";color:var(--note);font-weight:400;flex:0 0 auto}
+details[open] summary::before{content:"–"}
+details .body{padding:0 18px 16px 30px;font-size:15.5px}
+details .body p:last-child{margin-bottom:0}
+.quote{
+  display:inline-block;background:var(--soft);border-radius:6px;padding:1px 8px;
+  font-size:14px;color:var(--brand);margin:0 2px 4px 0;
+}
+.todo{
+  background:#FFF6E0;border:1px dashed #C9922A;border-radius:4px;
+  padding:1px 7px;font-weight:600;color:#8A5B00;white-space:nowrap;
+}
+.note{font-size:14.5px;color:var(--note);background:var(--soft);border-radius:8px;padding:13px 16px;margin:0 0 20px}
+.contact{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px}
+.contact ul{margin:0}
+footer{margin-top:56px;padding-top:22px;border-top:1px solid var(--line);font-size:14px;color:var(--note)}
+footer p{margin:0 0 6px}
+@media (max-width:600px){h1{font-size:25px}}
+@media print{body{background:#fff;color:#000}details{break-inside:avoid}details:not([open]) .body{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="brand">翻忆</span>
+  <nav class="langs"><a href="./privacy.html">隐私政策</a></nav>
+</header>
+
+<h1>技术支持</h1>
+<p class="meta">更新日期：2026 年 12 月 17 日　·　适用版本：1.0.0（iOS / Android）</p>
+
+<div class="lede">
+  <p>翻忆把手机里的照片传到你自己的电子相框，全程只走你家的 Wi-Fi，<strong>不需要注册账号、不需要联网到我们的服务器</strong>（我们也没有这样的服务器）。</p>
+</div>
+
+<h2>开始使用</h2>
+<ol class="steps">
+  <li data-n="1"><b>给相框通电并开机</b>相框开机后会持续广播蓝牙信号，<strong>不需要按键进入配对模式</strong>。请确认相框已开机、电量充足，并放在手机旁边。</li>
+  <li data-n="2"><b>在手机 App 中配对</b>打开翻忆，按提示开启蓝牙并搜索周边设备，选中你的相框完成配对。配对成功后相框会出现在首页。</li>
+  <li data-n="3"><b>为相框连接 Wi-Fi</b>在 App 里选择你家的 Wi-Fi 并输入密码，密码会通过蓝牙写入相框，App 不会保存这个密码。<strong>相框只支持 2.4GHz Wi-Fi</strong>，如果家里 2.4G 与 5G 是两个名称，请选 2.4G 那个。</li>
+  <li data-n="4"><b>发送照片</b>从相册选图，确认后 App 通过局域网把照片传给相框。</li>
+</ol>
+<div class="note">手机和相框必须连在<strong>同一个 Wi-Fi</strong> 下，App 才能读取相框画面和发送照片。</div>
+
+<h2>常见问题</h2>
+
+<details open>
+  <summary>提示「找不到相框，请确认相框已开机并靠近手机」</summary>
+  <div class="body">
+    <p>App 通过蓝牙搜索相框。请依次确认：</p>
+    <ul>
+      <li>相框已开机且有电；</li>
+      <li>手机蓝牙已开启（若提示 <span class="quote">手机蓝牙未开启，请打开蓝牙后重试</span>，请先开蓝牙）；</li>
+      <li>手机靠近相框，中间没有厚墙或金属遮挡；</li>
+      <li>相框没有被其他手机连着——同一台相框一次只能被一部手机连接，请先把另一台手机上的连接断开。</li>
+    </ul>
+    <p>如果 App 显示 <span class="quote">已收到 N 条蓝牙广播，但没有相框的</span>，说明手机蓝牙工作正常、只是没扫到相框，问题在相框侧（未开机、距离过远、或已被别的手机占用）。此时把相框靠近手机再重试。</p>
+  </div>
+</details>
+
+<details>
+  <summary>相框之前配过，现在搜不到了 / 想重新配对</summary>
+  <div class="body">
+    <p>如果只是换了手机或想重连，通常不需要重新配对：在 App 的设备列表里点开相框，即可通过蓝牙直接切换网络，<strong>无需重新搜索配对</strong>。</p>
+    <p>如果 App 提示 <span class="quote">这台设备没有记录蓝牙地址，请重新搜索配对</span>，说明本机缺少相框的蓝牙标识，请重新搜索一次。</p>
+    <p>若相框已连过别的 Wi-Fi、彻底联系不上，可在 App 的<strong>设备设置</strong>中使用<span class="quote">恢复出厂设置</span>——它会清空相框内的照片与播放列表，并重置 Wi-Fi 和蓝牙，之后相框重新变为可搜索状态，需要重新配网。<strong>此操作无法撤销，且会删除相框里的照片</strong>，请先确认可以接受。</p>
+    <p><span class="todo">如果相框连不上、App 里也进不去，是否有物理复位方式（按键/断电重启）？请确认后补充，没有就删掉本行</span></p>
+  </div>
+</details>
+
+<details>
+  <summary>蓝牙权限被拒绝后怎么办</summary>
+  <div class="body">
+    <p>如果系统曾拒绝过蓝牙权限，App 无法搜索相框。请到系统设置中手动允许：</p>
+    <p><span class="quote">设置 → 应用 → 翻忆 → 权限</span> 中允许蓝牙（Android 还需允许附近的设备 / 位置权限，这是系统对蓝牙扫描的强制要求）。</p>
+    <p>iOS 请在 <span class="quote">设置 → 隐私与安全性 → 蓝牙</span> 中开启翻忆。</p>
+  </div>
+</details>
+
+<details>
+  <summary>唤醒相框要等很久，正常吗？</summary>
+  <div class="body">
+    <p>正常。相框为了省电会深度休眠，唤醒它相当于让它重新启动一次。你会依次看到：</p>
+    <p>
+      <span class="quote">正在连接相框蓝牙…</span>
+      <span class="quote">正在唤醒相框（第 N 次尝试）…</span>
+      <span class="quote">已唤醒，相框重启中…</span>
+      <span class="quote">相框已启动，等待连回 Wi-Fi…</span>
+    </p>
+    <p>请保持手机在相框附近、屏幕常亮，等待它重新连上 Wi-Fi。整个过程通常在 1–2 分钟内完成。</p>
+    <p>如果最后提示 <span class="quote">相框已唤醒，但还没有连上网络</span>，说明相框启动成功但没能连上 Wi-Fi，请看下面「相框断开 Wi-Fi」一条。</p>
+  </div>
+</details>
+
+<details>
+  <summary>提示「手机与相框不在同一 Wi-Fi」</summary>
+  <div class="body">
+    <p>App 会同时显示两边的网络名称，例如：</p>
+    <p><span class="quote">手机在「XXX-5G」，相框在「XXX」，唤醒和读取画面都会失败</span></p>
+    <p>很多路由器会把 2.4G 和 5G 分成两个名字，这会让手机和相框落在不同网络上。解决办法任选一种：</p>
+    <ul>
+      <li>把手机连到相框所在的那个网络；</li>
+      <li>或在 App 中使用 <span class="quote">切换相框 Wi-Fi</span>，把相框改到和手机同一个网络；</li>
+      <li>或在路由器上把 2.4G 与 5G 合并为同一个名称。</li>
+    </ul>
+    <p>如果手机本身没连 Wi-Fi，也会看到 <span class="quote">手机未连接 Wi-Fi，需与相框处于同一 Wi-Fi</span>，请先连上家里的 Wi-Fi。</p>
+  </div>
+</details>
+
+<details>
+  <summary>提示「相框已断开 Wi-Fi，需要重新配网」或「相框 Wi-Fi 连接失败」</summary>
+  <div class="body">
+    <p>常见于换了路由器、改了 Wi-Fi 名称或密码，或相框被搬到了别处。</p>
+    <p>处理：在 App 中进入该相框的配网流程，重新选择当前 Wi-Fi 并输入正确密码。密码会通过蓝牙重新写入相框。</p>
+    <p>如果反复失败，App 会给出相框回报的具体原因，例如：</p>
+    <p><span class="quote">相框回报连接结果「…」：连不上「XXX」。相框只支持 2.4GHz Wi-Fi，请确认该网络不是 5GHz、密码正确且信号够强</span></p>
+    <p>请按这三点逐项排查：<strong>网络是 2.4GHz</strong>（相框不支持 5GHz）、<strong>密码正确</strong>（注意大小写和中文输入法的全角字符）、<strong>信号足够强</strong>（先把相框搬到路由器附近试）。若路由器把 2.4G 和 5G 用了同一个名称，也建议先临时分开，便于确认相框连的是哪一个。</p>
+  </div>
+</details>
+
+<details>
+  <summary>首页显示「相框离线」是什么意思</summary>
+  <div class="body">
+    <p>「离线」表示 App 此刻连不上相框，通常因为相框正在休眠、相框没连上 Wi-Fi，或手机与相框不在同一网络。离线时你仍然可以查看已配对的相框列表，但无法读取画面或发送照片。</p>
+    <p>连上网络后，首页下拉刷新即可重新尝试唤醒。</p>
+  </div>
+</details>
+
+<details>
+  <summary>照片发过去了，相框却没有变化</summary>
+  <div class="body">
+    <p>请先确认 App 没有报「离线」或「不在同一 Wi-Fi」——这两种情况下发送不会成功。</p>
+    <p>相框为了省电会在空闲一段时间后断开连接并进入休眠，此时画面不会更新。App 会自动尝试唤醒，你也可以在首页主动<span class="quote">唤醒并重试</span>；唤醒过程中相框会重启，请等它连回 Wi-Fi 后再看。</p>
+    <p>若显示发送成功但画面仍未变化，请下拉刷新首页，App 会重新读取相框当前画面，并确认相框当前显示的相册是否是你上传到的那一个。</p>
+    <p>休眠的快慢可以自己调：进入<strong>设备设置</strong>，里面有<span class="quote">休眠时间</span>与空闲超时相关选项。把休眠时间调长，可减少唤醒等待。<span class="todo">请填写从发送成功到相框画面刷新的大致秒数，没有实测数据就删掉本行</span></p>
+  </div>
+</details>
+
+<details>
+  <summary>卸载 App 或移除设备，会删掉相框里的照片吗</summary>
+  <div class="body">
+    <p><strong>不会。</strong>照片存放在相框本机，不在手机上，也不在任何服务器上。</p>
+    <p>App 里有两个容易混淆的操作，区别如下：</p>
+    <ul>
+      <li><strong>移除设备 / 卸载 App</strong>：只清除手机上的配对记录和本地缓存，App 的提示原文就是<span class="quote">仅从本机移除该设备，不会清除相框内照片。</span>重新安装后需要重新搜索配对与配网，相框里的照片还在。</li>
+      <li><strong>恢复出厂设置</strong>：<strong>会</strong>清空相框内的全部照片和播放列表，并重置 Wi-Fi 与蓝牙，无法撤销。</li>
+    </ul>
+    <p>所以换手机、重装 App 都不会丢照片；只有主动执行「恢复出厂设置」才会。</p>
+  </div>
+</details>
+
+<details>
+  <summary>翻忆会上传我的照片或 Wi-Fi 密码吗</summary>
+  <div class="body">
+    <p>不会。翻忆没有接收数据的服务器，照片只在你家的局域网内传给相框，Wi-Fi 密码只通过蓝牙写进相框、App 不做保存。完整说明见<a href="./privacy.html">隐私政策</a>。</p>
+  </div>
+</details>
+
+<h2>还是解决不了？</h2>
+<p>请把下面几项一起发给我们，能显著加快定位：</p>
+<ul>
+  <li>手机型号与系统版本；</li>
+  <li>App 中出现的具体提示文字（截图最好）；</li>
+  <li>相框机身上的序列号（SN）；</li>
+  <li>问题发生的时间，以及是每次都出现还是偶尔出现。</li>
+</ul>
+
+<div class="contact">
+  <h3>联系我们</h3>
+  <ul>
+    <li>电子邮箱：<a href="mailto:fanyihelp@163.com">fanyihelp@163.com</a></li>
+    <li>响应时间：1–3 个工作日</li>
+  </ul>
+  <p style="margin:14px 0 0">提问前也可以先翻一下<a href="./privacy.html">隐私政策</a>第 4 节，权限相关的问题占大多数。</p>
+</div>
+
+<footer>
+  <p>翻忆 Fanyi · 个人开发者作品</p>
+  <p><a href="./privacy.html">隐私政策</a></p>
+</footer>
+
+</div>
+</body>
+</html>
