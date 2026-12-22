@@ -29,9 +29,18 @@ import { useT } from "../../src/i18n";
 import { palette } from "../../src/theme";
 import { fitToScreen } from "../../src/utils/imageFit";
 import { rememberThumbFromFile } from "../../src/utils/localThumbs";
-import { cachedFitted, fittedName, fitToCache } from "../../src/utils/fitPush";
+import { cachedFitted, fittedName, fittedPath, fitToCache } from "../../src/utils/fitPush";
 import { getRotation, setRotation } from "../../src/store/imageRotation";
 import { isScreenAffected, updateScreenAfterDelete } from "../../src/utils/deletedPlayback";
+
+/** One measured healthy round trip was 6.4s (1.7s down + 0.1s crop + 4.7s up at -55dBm),
+ * so this clears that with margin while still putting the original on the panel long before
+ * the 180s download timeout an unbudgeted wait would burn. */
+const FIT_BUDGET_MS = 9000;
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export default function AlbumDetail() {
   const { name: dir } = useLocalSearchParams<{ name: string }>();
@@ -188,17 +197,41 @@ export default function AlbumDetail() {
     try {
       await refreshConnection();
       console.log(`[push] 唤醒/确认在线 ${Date.now() - t0}ms`);
-      // A rotated photo has to be baked before /show: the frame draws files as they are,
-      // so pushing the original first lands it upright and only turns it sideways when
-      // the background refit arrives minutes later. Angle 0 has no such flip and keeps
-      // the instant push. The old order there (list the cache gallery, pull the full
-      // file down, re-fit it, push it back, only then /show) put three transfers ahead of
-      // the one request the user is waiting on, and on the ~2KB/s link of a distant frame
-      // it always ended in a timeout with nothing on screen. The panel may top-left crop
-      // it for a few seconds; the corrected copy follows in the background.
-      const image = angle ? await rotatedCopy(api, source, angle) : source;
+      // A panel-sized copy already in the cache is the exact file the background refit
+      // would upload, so pushing it now finishes in one refresh instead of two.
+      const have = await cachedFitted(api).catch(() => new Set<string>());
+      const cached = fittedPath(source, angle);
+      const hit = have.has(cached);
+      // On a miss, bake the panel-sized copy before /show so the panel refreshes once — but
+      // only within FIT_BUDGET_MS. The earlier unbudgeted order (list the cache, pull the
+      // full file down, re-fit it, push it back, only then /show) hung on the ~2KB/s link of
+      // a distant frame and ended in a timeout with nothing on screen, so a slow link now
+      // falls back to pushing the original and lets the corrected copy arrive as a second
+      // refresh, exactly as before.
+      let image = hit ? cached : source;
+      let fitting: Promise<string> | null = null;
+      if (!hit && angle) {
+        image = await rotatedCopy(api, source, angle, have);
+      } else if (!hit) {
+        setPrepping(true);
+        const ready = fitToCache(api, source, have);
+        try {
+          const landed = await Promise.race([
+            ready.then((p) => ({ p, late: false }), () => ({ p: source, late: false })),
+            waitMs(FIT_BUDGET_MS).then(() => ({ p: source, late: true })),
+          ]);
+          image = landed.p;
+          fitting = landed.late ? ready : null;
+        } finally {
+          setPrepping(false);
+        }
+      }
       await api.show({ play_type: 0, image });
-      console.log(`[push] /show ${angle ? "旋转副本" : "原图"}返回 ${Date.now() - t0}ms`);
+      console.log(
+        `[push] /show ${
+          hit ? "缓存副本" : image === cached ? "裁剪副本" : angle ? "旋转副本" : "原图"
+        }返回 ${Date.now() - t0}ms`,
+      );
       queryClient.invalidateQueries({ queryKey: ["deviceInfo", current?.sn] });
       // Watch for the copy that actually went up; at angle 0 the cache name equals the
       // original, and one watcher instead of two keeps `/deviceInfo` out of the way while
@@ -206,7 +239,8 @@ export default function AlbumDetail() {
       void watchShownImage(api, queryClient, current?.sn ?? "", fittedName(image));
       setViewing(null);
       setToast(t("已推送，相框正在刷新显示"));
-      if (!angle) void refinePlayback(api, current?.sn ?? "", source);
+      // The transfer is still running; show it when it lands instead of starting a second one.
+      if (fitting) void finishRefine(api, current?.sn ?? "", fitting);
     } catch (e) {
       console.warn(`[push] 推送失败: ${(e as Error).message}`);
       setToast(t("推送失败：{msg}", { msg: (e as Error).message }));
@@ -216,10 +250,10 @@ export default function AlbumDetail() {
   };
 
   /** The panel-sized rotated copy, or the original when the link cannot deliver one. */
-  const rotatedCopy = async (frame: DeviceApi, source: string, angle: number) => {
+  const rotatedCopy = async (frame: DeviceApi, source: string, angle: number, have?: Set<string>) => {
     setPrepping(true);
     try {
-      return await fitToCache(frame, source, await cachedFitted(frame), angle);
+      return await fitToCache(frame, source, have ?? (await cachedFitted(frame)), angle);
     } catch (e) {
       console.warn(`[push] 旋转副本未就绪，先推原图: ${(e as Error).message}`);
       return source;
@@ -228,11 +262,10 @@ export default function AlbumDetail() {
     }
   };
 
-  /** Produce the panel-sized copy after the picture is already up, then show it. */
-  const refinePlayback = async (frame: DeviceApi, sn: string, source: string) => {
+  /** The copy is already transferring; show it when it lands rather than fitting again. */
+  const finishRefine = async (frame: DeviceApi, sn: string, ready: Promise<string>) => {
     try {
-      const have = await cachedFitted(frame);
-      const image = await fitToCache(frame, source, have);
+      const image = await ready;
       await frame.show({ play_type: 0, image });
       queryClient.invalidateQueries({ queryKey: ["deviceInfo", sn] });
     } catch (e) {
@@ -386,7 +419,13 @@ export default function AlbumDetail() {
             ) : null}
           </View>
           {prepping ? (
-            <Text style={styles.prepHint}>{t("正在生成旋转副本，请稍候（需先从相框下载）")}</Text>
+            <Text style={styles.prepHint}>
+              {t(
+                deg
+                  ? "正在生成旋转副本，请稍候（需先从相框下载）"
+                  : "正在按屏幕比例裁切图片，请稍候（需先从相框下载）",
+              )}
+            </Text>
           ) : null}
           <View style={styles.viewerFooter}>
             <Pressable
