@@ -17,6 +17,12 @@ export const SLEEP_OPTIONS = [
 
 export const MAX_IDLE_OPTIONS = [60, 1800, 3600, -1] as const;
 
+/**
+ * The full policy lives off-shore on purpose: Hubei's bureau only accepts one filing
+ * item per order, so a mainland-hosted copy would not be reachable until March 2027.
+ */
+export const PRIVACY_URL = "https://help.fanyiframe.com/privacy";
+
 export const LANGUAGES = [
   { code: "zh-Hans", label: "简体中文" },
   { code: "zh-Hant", label: "繁體中文" },

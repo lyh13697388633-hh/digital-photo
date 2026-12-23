@@ -131,6 +131,7 @@ export const es: Record<MessageKey, string> = {
   "已清除": "Borrado",
   "清理": "Limpiar",
   "隐私保护政策": "Política de privacidad",
+  "查看完整隐私政策": "Ver la política de privacidad completa",
   "反馈与建议": "Comentarios",
   "恢复出厂设置": "Restablecer de fábrica",
   "版本 {v}": "Versión {v}",

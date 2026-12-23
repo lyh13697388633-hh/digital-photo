@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import axios from "axios";
 import { Button, Dialog, HelperText, Portal, Text } from "react-native-paper";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDevices } from "../../src/providers/DeviceProvider";
 import { useI18n } from "../../src/i18n";
-import { LANGUAGES } from "../../src/utils/constants";
+import { LANGUAGES, PRIVACY_URL } from "../../src/utils/constants";
 import { palette } from "../../src/theme";
 import { AI_FEATURE_ENABLED } from "../../src/featureFlags";
 
@@ -193,6 +193,14 @@ export default function Profile() {
             <Text>
               {t(AI_FEATURE_ENABLED ? PRIVACY_AI : PRIVACY_LOCAL)}
             </Text>
+            <TouchableOpacity
+              style={styles.privacyLink}
+              activeOpacity={0.7}
+              onPress={() => Linking.openURL(PRIVACY_URL)}
+            >
+              <Text style={styles.privacyLinkText}>{t("查看完整隐私政策")}</Text>
+              <Ionicons name="open-outline" size={15} color={palette.primary} />
+            </TouchableOpacity>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setPrivacyOpen(false)}>{t("我知道了")}</Button>
@@ -321,4 +329,13 @@ const styles = StyleSheet.create({
     borderBottomColor: "#F0EAE1",
   },
   langText: { color: palette.text, fontSize: 15 },
+  privacyLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 5,
+    marginTop: 14,
+    paddingVertical: 4,
+  },
+  privacyLinkText: { color: palette.primary, fontSize: 14.5 },
 });
