@@ -7,16 +7,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "../../src/i18n";
 import type { MessageKey } from "../../src/i18n/zh";
 import { palette } from "../../src/theme";
-import { AI_FEATURE_ENABLED } from "../../src/featureFlags";
 
 /** 深咖啡色：选中胶囊底色，比主色更沉稳 */
 const ACTIVE_BG = palette.primary;
 
-const HIDDEN_TABS = AI_FEATURE_ENABLED ? [] : ["ai"];
-
 const TAB_TITLES: Record<string, MessageKey> = {
   index: "首页",
-  ai: "AI 创意",
   profile: "我的",
 };
 
@@ -25,7 +21,6 @@ const ICONS: Record<
   { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }
 > = {
   index: { active: "home", inactive: "home-outline" },
-  ai: { active: "sparkles", inactive: "sparkles-outline" },
   profile: { active: "person", inactive: "person-outline" },
 };
 
@@ -102,7 +97,6 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 8) }]} pointerEvents="box-none">
       <View style={styles.bar}>
         {state.routes.map((route, index) => {
-          if (HIDDEN_TABS.includes(route.name)) return null;
           const focused = state.index === index;
           const label = t(TAB_TITLES[route.name] ?? "首页");
 
@@ -137,7 +131,6 @@ export default function TabLayout() {
       tabBar={(props) => <TabBar {...props} />}
     >
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="ai" options={{ href: AI_FEATURE_ENABLED ? undefined : null }} />
       <Tabs.Screen name="profile" />
     </Tabs>
   );

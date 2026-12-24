@@ -1,9 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import { getApiBase, getDeviceId, isApiConfigured } from "../store/aiSettings";
 import { getCurrentSn, loadDevices } from "../store/devices";
 
-const K_ACTIVATED = "ai.activatedSns";
+const K_DEVICE = "app.deviceId";
+const K_ACTIVATED = "app.activatedSns";
+
+/** Baked at build time from app.json's expo.extra.apiBaseUrl; empty means reporting is off. */
+const API_BASE = (
+  (Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined)?.apiBaseUrl ?? ""
+).replace(/\/+$/, "");
+
+let deviceId: string | null = null;
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
   const raw = await AsyncStorage.getItem(key);
@@ -16,10 +23,31 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 /**
+ * The only identity an anonymous install has. Not a secret: reinstalling mints a new one.
+ */
+function mintDeviceId(): string {
+  const rand = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+  return `${Date.now().toString(36)}${rand()}${rand()}`.slice(0, 32);
+}
+
+export async function initTelemetry(): Promise<void> {
+  const stored = await AsyncStorage.getItem(K_DEVICE);
+  if (stored) {
+    deviceId = stored;
+    return;
+  }
+  deviceId = mintDeviceId();
+  await AsyncStorage.setItem(K_DEVICE, deviceId);
+}
+
+/**
  * Pairing is the event that proves a frame left the warehouse, so this is what feeds the
  * sold-unit count. It must never fail the pairing flow: the frame is already configured
  * by then, and a phone with no signal is not a reason to tell the user pairing broke.
  * Anything unreported is retried on the next start, so an offline pairing still lands.
+ *
+ * The route still says `/api/ai/` because that is where the inventory endpoint lives in
+ * the admin service; the app no longer has any AI feature.
  */
 export async function reportPairing(info: {
   sn: string;
@@ -27,13 +55,13 @@ export async function reportPairing(info: {
   screenModel?: string;
   firmware?: string;
 }): Promise<boolean> {
-  if (!isApiConfigured()) return false;
+  if (!API_BASE) return false;
   try {
-    const res = await fetch(`${getApiBase()}/api/ai/v1/devices/activate`, {
+    const res = await fetch(`${API_BASE}/api/ai/v1/devices/activate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Device-Id": getDeviceId(),
+        "X-Device-Id": deviceId ?? "unknown-device",
         "X-Device-Sn": info.sn,
       },
       body: JSON.stringify({ ...info, appVersion: Constants.expoConfig?.version ?? null }),
@@ -53,7 +81,7 @@ export async function reportPairing(info: {
 
 /** Called at boot: frames paired while offline get reported once the network is back. */
 export async function retryPendingActivations(): Promise<void> {
-  if (!isApiConfigured()) return;
+  if (!API_BASE) return;
   const [devices, done] = await Promise.all([loadDevices(), readJson<string[]>(K_ACTIVATED, [])]);
   const current = await getCurrentSn();
   const pending = devices.filter((d) => !done.includes(d.sn));

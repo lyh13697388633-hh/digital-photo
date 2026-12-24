@@ -19,7 +19,7 @@ import { GreetPayload, ScanWifiChunk } from "../src/ble/constants";
 import type { CmdReply } from "../src/ble/constants";
 import { isCmdReply, isGreet, isScanWifi, ScanWifiAssembler } from "../src/ble/protocol";
 import { DeviceApi } from "../src/device/api";
-import { reportPairing } from "../src/ai/supportApi";
+import { reportPairing } from "../src/device/telemetry";
 import { useDevices } from "../src/providers/DeviceProvider";
 import { loadSsidHistory, loadWifiCache, rememberSsid, saveWifiCache } from "../src/store/wifiCache";
 import { t, useT } from "../src/i18n";

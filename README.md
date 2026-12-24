@@ -16,7 +16,7 @@ digital-photo-frame/
 │   │   ├── index.tsx         # 入口：有设备 → 首页 Tab，无设备 → 添加设备
 │   │   ├── onboarding.tsx    # 添加设备（扫码配对置灰 / 搜索周边设备）
 │   │   ├── scan.tsx          # BLE 扫描 → 连接 → 唤醒 → Wi-Fi 配网
-│   │   ├── (tabs)/           # 底部 Tab：首页 / 我的（AI 创意入口已隐藏，页面保留）
+│   │   ├── (tabs)/           # 底部 Tab：首页 / 我的
 │   │   ├── album/[name].tsx  # 相册详情（网格 / 多选删除 / 添加图片 / 轮播入口）
 │   │   ├── albums.tsx        # 相册管理（新建 / 删除 / 本机中文重命名）
 │   │   ├── slideshow.tsx     # 轮播设置（间隔 / 顺序 / 照片子集 / 开始停止）
@@ -24,9 +24,8 @@ digital-photo-frame/
 │   │   └── device/[sn].tsx   # 设备设置（名称 / 休眠 / 空闲 / 提示音 / 解绑）
 │   ├── src/
 │   │   ├── ble/              # BLE 协议层（扫描过滤 / MTU / 唤醒 / 分帧 / 拼包）
-│   │   ├── device/           # 设备 HTTP 客户端与接口封装（含固件兼容处理）
+│   │   ├── device/           # 设备 HTTP 客户端与接口封装（含固件兼容处理）/ telemetry 配对上报
 │   │   ├── store/            # AsyncStorage 设备注册表 / 相册中文名映射
-│   │   ├── featureFlags.ts   # AI_FEATURE_ENABLED：AI 创意对用户是否可见的唯一开关
 │   │   ├── providers/        # AppProvider（Query+Paper）/ DeviceProvider（当前设备）
 │   │   ├── hooks/            # useDeviceData / useNetworkStatus
 │   │   ├── components/       # ScreenHeader / DeviceImage / WifiConfigDialog
@@ -292,7 +291,8 @@ prebuild 会重置 wrapper 镜像配置；运行 `scripts/dev-android.sh` 会自
 |------|------|
 | iOS 支持 | 需 macOS + Xcode 本地构建，或 EAS Build（Apple Developer 账号）；需补「本地网络」授权引导 |
 | 扫码配对 | 等设备方给出二维码 payload（SN / 绑定密钥 / 版本）后启用，当前按钮置灰 |
-| AI 创意 | 页面与接口已就绪但暂不对用户开放（`src/featureFlags.ts` 的 `AI_FEATURE_ENABLED = false`：隐藏底部 Tab、相框 `ai` 相册、隐私政策里的 AI 条款）；生成需自建云端异步任务服务（可落在 `AI-Admin-System`），生成结果经 `uploadMulti` 入相册 |
+| AI 创意 | 2026-12-24 从 App 端整体移除（11 个文件、12 份语言包各减 92 键）。原因：中国大陆分发要求 AIGC 服务声明与算法备案，个人主体能否申报无明文；只藏入口不足以支撑「不提供 AI 功能」的申报。`AI-Admin-System` 的额度与工单接口保留未动，恢复时从 `pre-ai-removal-20261224` 分支取回 |
+| 卖出台数 | 配对成功即上报，代码在 `src/device/telemetry.ts`（原 `src/ai/supportApi.ts`，端点 `/api/ai/v1/devices/activate` 未变）。**当前 `app.json` 的 `extra.apiBaseUrl` 是空串，所以上报不生效**；填上后台地址即开始计数 |
 | 热点模式 | `changeMode`（固件 ≥ 1.7.2）用于离线赠礼场景，待产品流程确定后接入 |
 
 ### AI-Admin-System（本期不启用）

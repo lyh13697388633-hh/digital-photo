@@ -30,8 +30,8 @@ export const LEGACY_FIT_CACHE_GALLERY = "appcache";
 /** Hidden gallery holding screen-fitted copies pushed by 播放此照片. */
 export const FIT_CACHE_GALLERY = "appcache_v2";
 
-/** Dedicated album for AI-generated images; display name resolves to t("AI 创意"). */
-export const AI_ALBUM_DIR = "ai";
+/** Frames paired while the feature existed may still carry this gallery; it stays out of the list. */
+export const LEGACY_AI_ALBUM_DIR = "ai";
 
 export function isFitCacheGallery(name: string): boolean {
   return name === LEGACY_FIT_CACHE_GALLERY || name === FIT_CACHE_GALLERY;
