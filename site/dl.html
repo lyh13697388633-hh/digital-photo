@@ -132,9 +132,9 @@ footer p{margin:0}
 // 上架后 iOS 链接即生效；Apple ID 6850927586 是 App Store Connect 里的实测值。
 var IOS_URL = "https://apps.apple.com/app/id6850927586";
 
-// 阿里云禁用 OSS 默认域名分发 .apk（返回 ApkDownloadForbidden），必须绑自定义域名访问。
-// 填 OSS 境内桶绑 help.fanyiframe.com 之后的地址。留空 = 安卓入口显示「尚未开放」，不会把人送去死链。
-var APK_URL = "";
+// 必须走自定义域名：.apk 用 OSS 默认域名会直接返回 400 ApkDownloadForbidden（已实测）。
+// 留空 = 安卓入口显示「尚未开放」，不会把人送去死链。
+var APK_URL = "https://help.fanyiframe.com/fanyi-1.0.0.apk";
 
 // true = 识别出手机系统后自动跳转；false = 只把对应按钮高亮，等人自己点。
 var AUTO_REDIRECT = true;
