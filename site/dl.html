@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下载翻忆 App · 翻忆</title>
+<meta name="description" content="翻忆 App 下载入口：iPhone 前往 App Store，Android 获取安装包。">
+<style>
+:root{
+  --bg:#F6F2EC; --card:#FAF5ED; --line:#EDE2D3; --ink:#2C2620;
+  --brand:#4A3628; --soft:#ECE4D9; --note:#6B7280;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);min-height:100vh;
+  font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;display:flex;flex-direction:column;
+}
+.wrap{max-width:560px;margin:0 auto;padding:0 20px;width:100%;flex:1}
+header.top{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:22px 0 18px;border-bottom:1px solid var(--line);margin-bottom:38px;
+}
+.brand{font-weight:700;color:var(--brand);letter-spacing:.04em;font-size:17px}
+.langs{font-size:14px}
+.langs a{color:var(--brand);text-decoration:none;border-bottom:1px solid var(--soft)}
+h1{font-size:27px;line-height:1.35;margin:0 0 10px;color:var(--brand);letter-spacing:.01em}
+.lede{font-size:15.5px;color:var(--note);margin:0 0 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin:0 0 16px}
+.opt{display:block;text-decoration:none}
+.opt .row{display:flex;align-items:center;gap:14px}
+.opt .glyph{
+  width:44px;height:44px;border-radius:12px;background:var(--soft);color:var(--brand);
+  display:flex;align-items:center;justify-content:center;font-size:22px;flex:0 0 auto;
+}
+.opt .txt{flex:1;min-width:0}
+.opt .t1{font-weight:700;color:var(--brand);font-size:17px;line-height:1.4}
+.opt .t2{font-size:13.5px;color:var(--note);line-height:1.6}
+.opt .go{color:var(--note);font-size:20px;flex:0 0 auto}
+a.primary{border:1px solid var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+a.primary .glyph{background:var(--brand);color:#fff}
+a.primary .go{color:var(--brand)}
+.opt.off{opacity:.62;cursor:default}
+.opt.off .glyph{background:var(--soft);color:var(--note)}
+.badge{
+  display:inline-block;font-size:12.5px;font-weight:600;color:#8A5B00;
+  background:#FFF6E0;border:1px dashed #C9922A;border-radius:5px;padding:1px 8px;margin-top:6px;
+}
+.tip{
+  display:none;background:#FDF1E7;border:1px solid var(--brand);border-radius:12px;
+  padding:16px 18px;margin:0 0 16px;font-size:15px;
+}
+.tip.on{display:block}
+.tip b{color:var(--brand)}
+.note{
+  font-size:14.5px;color:var(--note);background:var(--soft);border-radius:10px;
+  padding:15px 18px;margin:26px 0 0;
+}
+.note ul{margin:0;padding-left:1.4em}
+.note li{margin:0 0 6px}
+.note li:last-child{margin:0}
+footer{margin-top:44px;padding:22px 0 40px;border-top:1px solid var(--line);font-size:14px;color:var(--note);text-align:center}
+footer p{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="brand">翻忆</span>
+  <nav class="langs"><a href="./support">技术支持</a> · <a href="./privacy">隐私政策</a></nav>
+</header>
+
+<h1>下载翻忆 App</h1>
+<p class="lede">翻忆是翻忆墨水屏电子相框的手机配套应用。按你手机的系统选对应的一项，也可以把本页转给家人帮他们装。</p>
+
+<div class="tip" id="wechat">
+  <b>你正在微信里打开本页。</b><br>
+  微信会拦截安装包下载。请点右上角的 <b>⋯</b>，选「在浏览器打开」，再回到本页操作。
+</div>
+
+<div class="card">
+  <a class="opt" id="ios" href="#" rel="noopener">
+    <span class="row">
+      <span class="glyph">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <rect x="7" y="2.5" width="10" height="19" rx="2.5"/>
+          <path d="M10.5 18.5h3"/>
+        </svg>
+      </span>
+      <span class="txt">
+        <span class="t1">iPhone / iPad</span>
+        <span class="t2">从 App Store 安装，版本 1.0</span>
+      </span>
+      <span class="go">&rsaquo;</span>
+    </span>
+  </a>
+</div>
+
+<div class="card">
+  <a class="opt" id="android" href="#" rel="noopener">
+    <span class="row">
+      <span class="glyph">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 10h14v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"/>
+          <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+          <path d="M3 12v4M21 12v4M9 6 7.5 4M15 6l1.5-2"/>
+        </svg>
+      </span>
+      <span class="txt">
+        <span class="t1">Android</span>
+        <span class="t2" id="androidMeta">安装包 84 MB，版本 1.0.0</span>
+        <span id="androidBadge"></span>
+      </span>
+      <span class="go">&rsaquo;</span>
+    </span>
+  </a>
+</div>
+
+<div class="note">
+  <ul>
+    <li>安卓首次从网页安装，系统会提示「存在风险」或要求允许「安装未知应用」，确认继续即可——这是所有非应用商店安装的通用提示，不是本应用特有的。</li>
+    <li>装好后打开 App，先阅读并同意隐私政策，再点「搜索周边设备」配对相框。</li>
+    <li>本应用不需要注册账号，也不需要联网到任何服务器。</li>
+  </ul>
+</div>
+
+<footer><p>翻忆 · FrameEasy</p><p style="margin-top:8px"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">鄂ICP备2026078701号-2</a></p></footer>
+
+</div>
+<script>
+// 上架后 iOS 链接即生效；Apple ID 6850927586 是 App Store Connect 里的实测值。
+var IOS_URL = "https://apps.apple.com/app/id6850927586";
+
+// 阿里云禁用 OSS 默认域名分发 .apk（返回 ApkDownloadForbidden），必须绑自定义域名访问。
+// 填 OSS 境内桶绑 help.fanyiframe.com 之后的地址。留空 = 安卓入口显示「尚未开放」，不会把人送去死链。
+var APK_URL = "";
+
+// true = 识别出手机系统后自动跳转；false = 只把对应按钮高亮，等人自己点。
+var AUTO_REDIRECT = true;
+
+var ua = navigator.userAgent || "";
+var isWeChat = /MicroMessenger|wxwork/i.test(ua);
+var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+var isAndroid = /Android/i.test(ua);
+var isMobile = isIOS || isAndroid;
+
+var iosEl = document.getElementById("ios");
+var androidEl = document.getElementById("android");
+var badge = document.getElementById("androidBadge");
+
+iosEl.href = IOS_URL;
+
+if (APK_URL) {
+  androidEl.href = APK_URL;
+  androidEl.setAttribute("download", "");
+} else {
+  androidEl.classList.add("off");
+  androidEl.removeAttribute("href");
+  androidEl.addEventListener("click", function (e) { e.preventDefault(); });
+  badge.innerHTML = '<span class="badge">安卓版本尚未开放</span>';
+  document.getElementById("androidMeta").textContent = "安装通道正在准备中";
+}
+
+if (isWeChat) document.getElementById("wechat").classList.add("on");
+
+var target = null;
+if (!isWeChat && AUTO_REDIRECT) {
+  if (isIOS) target = IOS_URL;
+  else if (isAndroid && APK_URL) target = APK_URL;
+}
+
+if (isIOS) iosEl.classList.add("primary");
+else if (isAndroid && APK_URL) androidEl.classList.add("primary");
+
+if (target) {
+  var label = isIOS ? "正在前往 App Store…" : "正在开始下载…";
+  var t1 = (isIOS ? iosEl : androidEl).querySelector(".t2");
+  t1.textContent = label;
+  setTimeout(function () { location.href = target; }, 1500);
+}
+</script>
+</body>
+</html>
